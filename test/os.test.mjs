@@ -184,14 +184,15 @@ test('session info reports age and completeness without exposing tokens',()=>{
 });
 
 test('config updates are validated against the full config and written atomically',()=>{
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fdlib-')),file=path.join(dir,'config.json');
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fdlib-')),file=path.join(dir,'config.json'),example=path.join(dir,'example.json');
   try{
+    fs.writeFileSync(example,JSON.stringify({...fakeConfig(),target_date:'today',release_time:'08:00:00',release_weekday:1,poll_window_ms:30000}));
     fs.writeFileSync(file,JSON.stringify({headless:false}));
-    updateConfig(parseConfigCommand(['seats','38,40']),{file,example:PATHS.configExample});
+    updateConfig(parseConfigCommand(['seats','38,40']),{file,example});
     assert.deepEqual(JSON.parse(fs.readFileSync(file,'utf8')),{headless:false,seat_priority:['038','040']});
-    assert.throws(()=>updateConfig({seat_priority:['041']},{file,example:PATHS.configExample}),/仅允许座位/);
-    assert.throws(()=>updateConfig({parallel_workers:9},{file,example:PATHS.configExample}),/parallel_workers/);
-    assert.throws(()=>updateConfig({poll_interval_ms:100},{file,example:PATHS.configExample}),/poll_interval_ms/);
+    assert.throws(()=>updateConfig({seat_priority:['041']},{file,example}),/仅允许座位/);
+    assert.throws(()=>updateConfig({parallel_workers:9},{file,example}),/parallel_workers/);
+    assert.throws(()=>updateConfig({poll_interval_ms:100},{file,example}),/poll_interval_ms/);
     assert.deepEqual(JSON.parse(fs.readFileSync(file,'utf8')).seat_priority,['038','040']);
     assert.ok(!fs.existsSync(file+'.tmp'));
     assert.throws(()=>parseConfigCommand(['color','red']),/未知配置项/);assert.throws(()=>parseConfigCommand(['seats']),/请提供座位/);

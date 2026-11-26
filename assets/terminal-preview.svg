@@ -27,9 +27,9 @@
     <text x="28" y="94" fill="#94a3b8">开发者：yoki</text>
 
     <text x="28" y="128" fill="#64748b">目标      <tspan fill="#e2e8f0">理科馆二层研习空间(203)</tspan></text>
-    <text x="28" y="150" fill="#64748b">座位      <tspan fill="#e2e8f0">039 </tspan><tspan fill="#64748b">→ </tspan><tspan fill="#e2e8f0">037 </tspan><tspan fill="#64748b">→ </tspan><tspan fill="#e2e8f0">038 </tspan><tspan fill="#64748b">→ </tspan><tspan fill="#e2e8f0">040</tspan><tspan fill="#64748b">（4 路并发）</tspan></text>
+    <text x="28" y="150" fill="#64748b">座位      <tspan fill="#e2e8f0">001 </tspan><tspan fill="#64748b">→ </tspan><tspan fill="#e2e8f0">002 </tspan><tspan fill="#64748b">→ </tspan><tspan fill="#e2e8f0">003 </tspan><tspan fill="#64748b">→ </tspan><tspan fill="#e2e8f0">004</tspan><tspan fill="#64748b">（4 路并发）</tspan></text>
     <text x="28" y="172" fill="#64748b">登录态    <tspan fill="#34d399">已保存</tspan><tspan fill="#64748b"> · 刚刚</tspan></text>
-    <text x="28" y="194" fill="#64748b">上次运行  <tspan fill="#cbd5e1">11/26 08:00:02</tspan><tspan fill="#64748b"> · </tspan><tspan fill="#cbd5e1">预约</tspan><tspan fill="#64748b"> · </tspan><tspan fill="#34d399">预约成功</tspan><tspan fill="#64748b"> · </tspan><tspan fill="#cbd5e1">座位 038</tspan><tspan fill="#64748b"> · </tspan><tspan fill="#cbd5e1">请求 1 次</tspan></text>
+    <text x="28" y="194" fill="#64748b">上次运行  <tspan fill="#cbd5e1">11/26 08:00:02</tspan><tspan fill="#64748b"> · </tspan><tspan fill="#cbd5e1">预约</tspan><tspan fill="#64748b"> · </tspan><tspan fill="#34d399">预约成功</tspan><tspan fill="#64748b"> · </tspan><tspan fill="#cbd5e1">座位 002</tspan><tspan fill="#64748b"> · </tspan><tspan fill="#cbd5e1">请求 1 次</tspan></text>
 
     <text x="28" y="232" fill="#38bdf8">── <tspan fill="#f8fafc" font-weight="700">主菜单</tspan> ────────────────────────────────────────────────────────────</text>
 
@@ -41,7 +41,7 @@
     <text x="28" y="368"><tspan fill="#38bdf8">7、系统状态</tspan><tspan fill="#94a3b8">    登录态、配置、浏览器、上次结果</tspan></text>
     <text x="28" y="390"><tspan fill="#38bdf8">8、运行记录</tspan><tspan fill="#94a3b8">    最近 10 次运行结果　｜　</tspan><tspan fill="#38bdf8">9、配置</tspan><tspan fill="#94a3b8">　｜　</tspan><tspan fill="#38bdf8">2、退出</tspan></text>
 
-    <text x="28" y="422" fill="#64748b">命令：help · logs · config seats 038 039 · clear　｜　运行中输入 0 停止、2 退出</text>
+    <text x="28" y="422" fill="#64748b">命令：help · logs · config seats 001 002 · clear　｜　运行中输入 0 停止、2 退出</text>
 
     <text x="28" y="450"><tspan fill="#c084fc" font-weight="700">yoki@fdlib</tspan><tspan fill="#f8fafc"> &gt; </tspan><tspan fill="#e2e8f0">1</tspan></text>
     <rect x="148" y="437" width="8.5" height="16" rx="1" fill="#38bdf8" opacity="0.9"/>

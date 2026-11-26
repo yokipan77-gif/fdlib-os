@@ -3,9 +3,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/yokipan77-gif/fdlib-os/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/yokipan77-gif/fdlib-os/ci.yml?branch=main&style=flat-square&label=CI&color=22c55e" alt="CI" />
-  </a>
   <img src="https://img.shields.io/badge/version-3.0.0-38bdf8?style=flat-square" alt="Version 3.0.0" />
   <img src="https://img.shields.io/badge/node-%3E%3D20-818cf8?style=flat-square&logo=node.js&logoColor=white" alt="Node 20+" />
   <img src="https://img.shields.io/badge/tests-94%20passed-34d399?style=flat-square" alt="94 Tests Passed" />
@@ -35,7 +32,7 @@
 - **交互式 CLI 操作系统 (`yoki@fdlib >`)**：统一入口支持编号、英文命令与中文别名，支持 ↑/↓ 命令历史、CJK 宽字符对齐、语义着色与终端标题状态同步。
 - **运行中只读并发**：预约任务后台持续刷新期间，终端仍保持响应——可随时查看 `status`、`history`、`logs`、`config`，或输入 `0` / `Ctrl+C` 优雅停止并清理浏览器上下文。
 - **一次性子命令**：支持 `fdlib status`、`fdlib check`、`fdlib book`、`fdlib logs 50` 等单次执行，提供标准退出码（`0` 成功 / `1` 未确认或失败 / `2` 参数错误），便于脚本与计划任务集成。
-- **四路并发 Playwright 引擎**：单浏览器实例托管 4 个独立 Context，分别盯守目标座位（默认 `039 → 037 → 038 → 040`），内置 `BatchGate` 一次性写入闸门与 `RefreshPacer` 全局节流。
+- **四路并发 Playwright 引擎**：单浏览器实例托管 4 个独立 Context，分别盯守目标座位（示例 `001 → 002 → 003 → 004`），内置 `BatchGate` 一次性写入闸门与 `RefreshPacer` 全局节流。
 - **严格安全边界**：仅走正常页面交互，不绕过接口；网络层 `SubmissionGuard` 校验座位 ID 与完整周期；结果未知绝不重发；遇 429 限流或登录失效立刻全批停止；从不执行取消、签到、签退或改约。
 - **94 项离线回归测试**：覆盖策略校验、本地模拟站点全流程、四路并发退避与去重、CLI 状态机及原子配置写入，零依赖学校实站即可完成回归验证。
 
@@ -110,7 +107,7 @@ npm.cmd start
 ### 配置热更新示例
 
 ```text
-yoki@fdlib > config seats 038 039 037 040
+yoki@fdlib > config seats 001 002 003 004
 yoki@fdlib > config workers 4
 yoki@fdlib > config interval 500
 yoki@fdlib > config jitter 100
@@ -126,22 +123,22 @@ fdlib check                  :: 只读检查一轮
 fdlib dry                    :: 四路演练（网络层拦截提交）
 fdlib book                   :: 立即四路持续预约（Ctrl+C 停止）
 fdlib logs 50                :: 查看最近 50 行日志
-fdlib config seats 038 039   :: 修改座位优先级
+fdlib config seats 001 002   :: 修改座位优先级
 ```
 
 ---
 
 ## 配置与节流参数 · Configuration
 
-配置位于本机 `config.json`（已加入 `.gitignore`，不会提交到仓库），字段默认值定义于 [config.example.json](config.example.json)：
+配置位于本机 `config.json`（已加入 `.gitignore`，不会提交到仓库），字段模板见 [config.example.json](config.example.json)：
 
 | 参数 | 默认值 | 允许范围 | 含义 |
 | :--- | :---: | :---: | :--- |
-| `seat_priority` | `["039","037","038","040"]` | 仅限 039/037/038/040 | 座位优先级与并发分配顺序 |
-| `parallel_workers` | `4` | `1–5` | 并发 Context 路数（不超过候选座位数） |
-| `poll_interval_ms` | `500` | `500–10000` | 单路刷新校验完成后至少等待毫秒数 |
-| `poll_jitter_ms` | `100` | `0–1000` | 每次等待附加的随机抖动上限 |
-| `poll_global_gap_ms` | `250` | `250–10000` | 首轮并发后，全局刷新启动的最小间隔 |
+| `seat_priority` | `["001","002","003","004"]` | 仅限 01/02/03/04 | 座位优先级与并发分配顺序 |
+| `parallel_workers` | `6` | `1–5` | 并发 Context 路数（不超过候选座位数） |
+| `poll_interval_ms` | `150` | `500–10000` | 单路刷新校验完成后至少等待毫秒数 |
+| `poll_jitter_ms` | `1500` | `0–1000` | 每次等待附加的随机抖动上限 |
+| `poll_global_gap_ms` | `100` | `250–10000` | 首轮并发后，全局刷新启动的最小间隔 |
 | `network_mode` | `"direct"` | `direct` / `system` | `direct` 仅对预约浏览器启用 `--no-proxy-server` |
 
 > [!NOTE]

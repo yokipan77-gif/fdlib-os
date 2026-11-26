@@ -3,10 +3,10 @@
   "floor": "二层",
   "area": "研习空间(203)",
   "seat_priority": [
-    "039",
-    "037",
-    "038",
-    "040"
+    "001",
+    "002",
+    "003",
+    "004"
   ],
   "target_date": "today",
   "release_time": "08:00:00",
@@ -16,9 +16,9 @@
   "login_timeout_ms": 180000,
   "headless": false,
   "auto_login": true,
-  "parallel_workers": 4,
+  "parallel_workers": 6,
   "poll_window_ms": 30000,
-  "poll_interval_ms": 500,
-  "poll_jitter_ms": 100,
-  "poll_global_gap_ms": 250
+  "poll_interval_ms": 150,
+  "poll_jitter_ms": 1500,
+  "poll_global_gap_ms": 100
 }
