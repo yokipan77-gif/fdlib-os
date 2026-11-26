@@ -1,0 +1,24 @@
+{
+  "building": "理科馆",
+  "floor": "二层",
+  "area": "研习空间(203)",
+  "seat_priority": [
+    "039",
+    "037",
+    "038",
+    "040"
+  ],
+  "target_date": "today",
+  "release_time": "08:00:00",
+  "release_weekday": 1,
+  "network_mode": "direct",
+  "page_timeout_ms": 25000,
+  "login_timeout_ms": 180000,
+  "headless": false,
+  "auto_login": true,
+  "parallel_workers": 4,
+  "poll_window_ms": 30000,
+  "poll_interval_ms": 500,
+  "poll_jitter_ms": 100,
+  "poll_global_gap_ms": 250
+}

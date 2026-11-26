@@ -1,0 +1,93 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>Offline study reservation fixture</title><body><main></main>
+<script>
+const opt=window.fixtureOptions||{};
+const periods=opt.periods||[
+ {label:'11月02日 - 11月08日',start:'2026-11-02',end:'2026-11-08'},
+ {label:'11月09日 - 11月15日',start:'2026-11-09',end:'2026-11-15'}
+];
+let periodIndex=0,selected=null,seats=[],list=false;
+const main=document.querySelector('main');
+const post=(url,body)=>fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json());
+function overview(){
+ post('/reserve/index/list',{}).catch(()=>{});
+ main.innerHTML='<div class="filterContent"><div class="header"><span class="list">列表</span><span class="select">快速选择</span></div></div><input placeholder="请输入区域名称"><div class="roomList"></div>';
+ main.querySelector('input').oninput=()=>{
+  setTimeout(async()=>{
+   await post('/reserve/index/list',{});
+   main.querySelectorAll('.roomItem').forEach(card=>{if(!card.textContent.includes('研习空间(203)'))card.remove();});
+   location.hash='/SeatScreening/1/roomDetail?area=10';
+  },250);
+ };
+ for(const room of ['研习空间(209)','研习空间(203)']){
+  const card=document.createElement('div');card.className='roomItem';
+  card.innerHTML='<div class="tag">理科馆</div><div class="title">'+room+' <span class="floor">二层</span></div><div class="seatNum">座 位 46 空闲 0</div><button>预约</button>';
+  card.querySelector('button').onclick=()=>location.hash='/SeatScreening/1/roomDetail?area='+(room.includes('203')?'10':'99');
+  main.querySelector('.roomList').append(card);
+ }
+}
+async function study(){
+ selected=null;list=false;seats=[];periodIndex=0;
+ main.innerHTML='<div class="SeatSelect"><div class="seat-info"><div class="title"></div><div class="status"></div></div><div class="periods"></div><div class="permissions">本期预约权限：未获取</div><button class="list-mode">列表模式</button><div class="seat-selected">已选座位号：-</div><div class="grid-seat" style="display:none"></div><div class="bottom"><button class="confirm" disabled>立即预约</button></div><div class="overlay"><div class="van-overlay" style="display:none"><div class="block_header"></div><div class="seat_view"></div></div></div></div>';
+ periods.forEach((p,i)=>{
+  const el=document.createElement('div');el.className='reg-date';el.textContent=p.label;
+  el.onclick=async()=>{periodIndex=i;await loadData();};main.querySelector('.periods').append(el);
+ });
+ main.querySelector('.list-mode').onclick=()=>{list=true;main.querySelector('.grid-seat').style.display='block';setTimeout(grid,200);};
+ main.querySelector('.confirm').onclick=async()=>{
+  window.submitClicks=(window.submitClicks||0)+1;
+  const p=periods[periodIndex],body={space:selected.id,begdate:p.start,enddate:p.end};
+  const promise=post('/api/Study/StudyAreaBook',body);
+  if(opt.doubleSubmit)post('/api/Study/StudyAreaBook',body).catch(()=>{});
+  try{
+   const result=await promise;
+   if(opt.noResult)return;
+   const overlay=main.querySelector('.van-overlay');overlay.style.display='block';
+   overlay.querySelector('.block_header').textContent=opt.unknownHeader?'请求处理中':result.code===1?'预约成功':'预约失败';
+   overlay.querySelector('.seat_view').textContent='预约地点：'+(opt.resultRoom||'理科馆-二层-研习空间(203)')+'：'+selected.name+'号';
+  }catch{}
+ };
+ await loadData();
+}
+async function loadData(){
+ const p=periods[periodIndex],area=new URL(location.hash.slice(1),location.origin).searchParams.get('area');
+ document.querySelectorAll('.reg-date').forEach((el,i)=>el.classList.toggle('active',i===periodIndex));
+ const data=await post('/api/Study/StudyAreaDetail',{area,begdate:p.start,enddate:p.end});
+ if(data.code!==1)return;
+ seats=data.data;
+ main.querySelector('.seat-info .title').textContent=data.areainfo.nameMerge;
+ main.querySelector('.status').textContent='空余 '+seats.filter(s=>s.status===1).length;
+ if(list)grid();
+}
+function grid(){
+ const el=main.querySelector('.grid-seat');el.innerHTML='';
+ for(const seat of seats.filter(s=>s.status===1&&s.in_label===1)){
+  const b=document.createElement('span');b.className='btn';b.textContent=seat.name;
+  b.onclick=()=>{
+   selected=seat;window.selectionClicks=(window.selectionClicks||0)+1;
+   main.querySelector('.seat-selected').textContent='已选座位号：'+seat.name;
+   main.querySelector('.confirm').disabled=Boolean(opt.notOpen);
+   if(opt.notOpen)main.querySelector('.confirm').textContent='开放时间：08:00';
+  };
+  el.append(b);
+ }
+}
+function render(){
+ const route=location.hash;
+ if(route==='#/login'){
+  sessionStorage.setItem('fixture-bootstrapped','1');
+  location.hash=opt.homeQuery?'/home?from=cas':'/home';return;
+ }
+ if(opt.homeQuery&&route.startsWith('#/home')){main.innerHTML='<div class="home">首页</div>';return;}
+ if(opt.requireBootstrap&&!sessionStorage.getItem('fixture-bootstrapped')){
+  main.innerHTML='<div class="filterContent"><div class="header"><span class="list">列表</span></div></div>';
+  return;
+ }
+ if(route.includes('/studySelect'))study();
+ else if(route.includes('/roomDetail')){
+  main.querySelector('.roomDetail')?.remove();
+  main.insertAdjacentHTML('beforeend','<div class="roomDetail"><button>预约</button></div>');
+  main.querySelector('button').onclick=()=>location.hash='/SeatScreening/1/studySelect?date=2026-11-09&area='+new URL(route.slice(1),location.origin).searchParams.get('area');
+ }else overview();
+}
+window.addEventListener('hashchange',render);render();
+</script></body></html>

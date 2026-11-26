@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="FDLIB OS Banner">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1020"/>
+      <stop offset="55%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#13162b"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="18%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#22d3ee" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#22d3ee" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="85%" cy="78%" r="52%">
+      <stop offset="0%" stop-color="#a855f7" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#a855f7" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#818cf8"/>
+      <stop offset="100%" stop-color="#c084fc"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M 32 0 L 0 0 0 32" fill="none" stroke="#94a3b8" stroke-opacity="0.07" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="320" rx="20" fill="url(#bg)"/>
+  <rect width="1200" height="320" rx="20" fill="url(#grid)"/>
+  <rect width="1200" height="320" rx="20" fill="url(#glow1)"/>
+  <rect width="1200" height="320" rx="20" fill="url(#glow2)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="318.5" rx="19.5" fill="none" stroke="#334155" stroke-opacity="0.65" stroke-width="1.5"/>
+
+  <!-- Top accent bar -->
+  <rect x="64" y="44" width="76" height="4" rx="2" fill="url(#accent)"/>
+
+  <!-- Pill tag -->
+  <g transform="translate(972, 34)">
+    <rect width="164" height="28" rx="14" fill="#1e293b" fill-opacity="0.85" stroke="#38bdf8" stroke-opacity="0.35"/>
+    <circle cx="16" cy="14" r="4" fill="#34d399"/>
+    <text x="29" y="18.5" fill="#cbd5e1" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif" font-size="12" font-weight="600" letter-spacing="0.4">v3.0.0 · by yoki</text>
+  </g>
+
+  <!-- Main Title -->
+  <text x="64" y="132" fill="#f8fafc" font-family="'Cascadia Code', 'JetBrains Mono', Consolas, monospace" font-size="68" font-weight="800" letter-spacing="3">FDLIB <tspan fill="url(#accent)">OS</tspan></text>
+
+  <!-- Chinese Subtitle -->
+  <text x="66" y="180" fill="#e2e8f0" font-family="'PingFang SC', 'Microsoft YaHei UI', 'Segoe UI', sans-serif" font-size="24" font-weight="600" letter-spacing="1.2">复旦图书馆研习空间 · 命令行预约操作系统</text>
+
+  <!-- English Tagline -->
+  <text x="66" y="214" fill="#94a3b8" font-family="'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif" font-size="15.5" letter-spacing="0.3">Interactive CLI Shell · 4-Way Concurrent Playwright Engine · Zero-Dependency Terminal UI</text>
+
+  <!-- Feature Chips -->
+  <g transform="translate(64, 246)" font-family="'Cascadia Code', Consolas, 'Microsoft YaHei UI', monospace" font-size="12.5" font-weight="600">
+    <rect x="0" y="0" width="156" height="32" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-opacity="0.45"/>
+    <text x="78" y="20.5" text-anchor="middle" fill="#7dd3fc">4-Way Concurrent</text>
+
+    <rect x="170" y="0" width="164" height="32" rx="8" fill="#0f172a" stroke="#818cf8" stroke-opacity="0.45"/>
+    <text x="252" y="20.5" text-anchor="middle" fill="#a5b4fc">Submission Guard</text>
+
+    <rect x="348" y="0" width="158" height="32" rx="8" fill="#0f172a" stroke="#c084fc" stroke-opacity="0.45"/>
+    <text x="427" y="20.5" text-anchor="middle" fill="#d8b4fe">One-Shot &amp; REPL</text>
+
+    <rect x="520" y="0" width="144" height="32" rx="8" fill="#0f172a" stroke="#34d399" stroke-opacity="0.45"/>
+    <text x="592" y="20.5" text-anchor="middle" fill="#6ee7b7">94 Offline Tests</text>
+  </g>
+</svg>

@@ -1,0 +1,12 @@
+node_modules/
+.local/
+config.json
+logs/
+*.log
+
+# Local personal scratch / unrelated directories in this working folder
+output/
+presentation_build/
+presentation_output/
+tmp/
+booker/
