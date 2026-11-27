@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PassThrough,Writable} from 'node:stream';
 import {EventEmitter} from 'node:events';
-import {runCli,bookFromMenu} from '../src/cli.mjs';
+import {runCli,bookFromMenu,box,width} from '../src/cli.mjs';
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function deferred(){let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};}
@@ -11,13 +11,22 @@ function harness(book=async()=>{},terminal=false){
  const input=new PassThrough(),signals=new EventEmitter();
  const output=new Writable({write(chunk,enc,done){text+=chunk.toString();done();}});
  if(terminal){input.isTTY=true;input.setRawMode=()=>{};output.isTTY=true;output.columns=100;}
- const done=runCli({input,output,book,signals});
+ const done=runCli({input,output,book,signals,env:{}});
  return {input,signals,done,text:()=>text,send:value=>input.write(value+'\n')};
 }
 test('CLI shows requested title, exits normally and removes signal listeners',async()=>{
  let calls=0;const h=harness(async()=>{calls++;});h.send('2');await h.done;
- for(const label of ['复旦图书馆预约系统','开发者：yoki','1、进行预约','2、退出','已退出。'])assert.ok(h.text().includes(label));
+ for(const label of ['复旦图书馆预约系统','开发者：复旦yoki','1、进行预约','2、退出','/help','已退出。'])assert.ok(h.text().includes(label));
  assert.equal(calls,0);assert.equal(h.signals.listenerCount('SIGINT'),0);assert.equal(h.signals.listenerCount('SIGTERM'),0);
+});
+test('welcome box borders line up with CJK text',()=>{
+ const lines=box(['✻ 复旦图书馆预约系统','','开发者：复旦yoki']).split('\n');
+ assert.equal(new Set(lines.map(width)).size,1);assert.ok(lines[0].startsWith('╭')&&lines.at(-1).startsWith('╰'));
+});
+test('slash commands mirror the numeric menu',async()=>{
+ let calls=0;const h=harness(async()=>{calls++;});
+ h.send('/help');h.send('/book');await tick();h.send('/exit');await h.done;
+ assert.match(h.text(),/\/book\s+进行预约/);assert.equal(calls,1);assert.match(h.text(),/⏺ 进行预约/);
 });
 test('completion returns to menu; a new selection creates a fresh task',async()=>{
  let calls=0;const signals=[];
@@ -28,7 +37,7 @@ test('completion returns to menu; a new selection creates a fresh task',async()=
 });
 test('invalid input and end-of-input never book',async()=>{
  let calls=0;const h=harness(async()=>{calls++;});h.send('3');h.input.end();await h.done;
- assert.equal(calls,0);assert.match(h.text(),/请输入 1 或 2/);
+ assert.equal(calls,0);assert.match(h.text(),/未知命令：3/);
 });
 
 test('2 aborts a running task immediately but exits only after cleanup',async()=>{
@@ -61,7 +70,7 @@ test('Ctrl+C stops an active task and returns to menu; Ctrl+C at menu exits',asy
  const cleanup=deferred();let signal;
  const h=harness(async opts=>{signal=opts.signal;await cleanup.promise;});
  h.send('1');h.signals.emit('SIGINT');assert.equal(signal.aborted,true);
- cleanup.resolve();await tick();assert.equal((h.text().match(/1、进行预约/g)||[]).length,2);
+ cleanup.resolve();await tick();assert.match(h.text(),/⏺ 任务已停止/);
  h.signals.emit('SIGINT');await h.done;
 });
 
