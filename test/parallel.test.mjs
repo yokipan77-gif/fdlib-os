@@ -7,7 +7,7 @@ import {loadConfig,SITE,validatePolling} from '../src/config.mjs';
 import {parseMode} from '../src/book.mjs';
 import {Stop} from '../src/policy.mjs';
 import {openBoundStudy,inspectStudy,submitOnce} from '../src/flow.mjs';
-import {createWorkers,waitForRelease} from '../src/parallel.mjs';
+import {createWorkers,waitForRelease,isAuthUrl} from '../src/parallel.mjs';
 import {BatchGate,executeBatch,summarize} from '../src/parallel-batch.mjs';
 
 const seats=['039','037','038','040'];
@@ -107,6 +107,17 @@ test('HTTP 429 stops the batch with no booking or retry',async t=>{
  const s=await setup(t,{rateLimit:true});
  const result=await executeBatch(s.workers,s.batch,{...s,mode:'submit',deadlineMs:3000});
  assert.equal(result.stopReason,'RATE_LIMITED');assert.equal(result.status,'stopped');assert.equal(s.writes.length,0);
+});
+
+test('expired session bouncing through login/CAS stops the batch as AUTH_EXPIRED',async t=>{
+ const s=await setup(t);
+ await s.refresh(s.workers[0]);assert.equal(s.batch.reason,null);
+ await s.workers[1].page.goto(SITE.origin+'/h5/index.html#/pageVerify');
+ assert.equal(s.batch.reason,'AUTH_EXPIRED');assert.equal(s.writes.length,0);
+ for(const url of ['https://id.fudan.edu.cn/idp/authCenter/authenticate?x=1',SITE.origin+'/h5/index.html#/login',SITE.origin+'/h5/index.html#/cas/?cas=1'])
+  assert.equal(isAuthUrl(url),true,url);
+ for(const url of [SITE.origin+'/h5/index.html#/home?from=cas',SITE.origin+'/h5/index.html#/SeatScreening/1/studySelect?area=10','about:blank'])
+  assert.equal(isAuthUrl(url),false,url);
 });
 
 function mockWorkers(){return seats.map(seat=>({seat,context:{close:async()=>{}},guard:{sent:0,blocked:0}}));}

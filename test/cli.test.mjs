@@ -2,22 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PassThrough,Writable} from 'node:stream';
 import {EventEmitter} from 'node:events';
-import {runCli,bookFromMenu,main,resolveCommand} from '../src/cli.mjs';
+import {runCli,bookFromMenu} from '../src/cli.mjs';
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function deferred(){let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};}
-const fakeConfig=()=>({building:'理科馆',floor:'二层',area:'研习空间(203)',seat_priority:['039','037','038','040'],parallel_workers:4,
-  poll_interval_ms:500,poll_jitter_ms:100,poll_global_gap_ms:250,page_timeout_ms:25000,network_mode:'direct'});
-const fakeStatus=()=>({config:fakeConfig(),configError:null,session:{exists:true,complete:true,ageMs:3600000},
-  browser:{ok:true,name:'Microsoft Edge'},credentials:false,last:null});
-function harness(book=async()=>{},terminal=false,extra={}){
- let text='';const updates=[];
+function harness(book=async()=>{},terminal=false){
+ let text='';
  const input=new PassThrough(),signals=new EventEmitter();
  const output=new Writable({write(chunk,enc,done){text+=chunk.toString();done();}});
  if(terminal){input.isTTY=true;input.setRawMode=()=>{};output.isTTY=true;output.columns=100;}
- const done=runCli({input,output,book,signals,env:{},status:fakeStatus,runs:()=>[],logTail:()=>['[2026/11/26 08:00:00] 预约成功：038'],
-  configStore:{load:fakeConfig,update:patch=>{updates.push(patch);}},...extra});
- return {input,signals,done,updates,text:()=>text,send:value=>input.write(value+'\n')};
+ const done=runCli({input,output,book,signals});
+ return {input,signals,done,text:()=>text,send:value=>input.write(value+'\n')};
 }
 test('CLI shows requested title, exits normally and removes signal listeners',async()=>{
  let calls=0;const h=harness(async()=>{calls++;});h.send('2');await h.done;
@@ -32,8 +27,8 @@ test('completion returns to menu; a new selection creates a fresh task',async()=
  assert.equal(calls,2);assert.notEqual(signals[0],signals[1]);assert.ok(signals.every(s=>!s.aborted));
 });
 test('invalid input and end-of-input never book',async()=>{
- let calls=0;const h=harness(async()=>{calls++;});h.send('xyz');h.send('');h.input.end();await h.done;
- assert.equal(calls,0);assert.match(h.text(),/未知命令：xyz/);
+ let calls=0;const h=harness(async()=>{calls++;});h.send('3');h.input.end();await h.done;
+ assert.equal(calls,0);assert.match(h.text(),/请输入 1 或 2/);
 });
 
 test('2 aborts a running task immediately but exits only after cleanup',async()=>{

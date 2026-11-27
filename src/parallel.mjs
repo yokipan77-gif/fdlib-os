@@ -8,6 +8,13 @@ import {observeStudy,installSubmissionGuard,enterStudy,openBoundStudy,inspectStu
 import {Stop} from './policy.mjs';
 import {BatchGate,executeBatch} from './parallel-batch.mjs';
 
+// An expired token makes the site bounce through pageVerify/login/CAS and land on #/home,
+// so the final URL alone cannot reveal that the session expired. Watch every navigation.
+export const isAuthUrl=url=>/id\.fudan\.edu\.cn|#\/(login|cas|pageVerify)(?:[/?]|$)/.test(String(url));
+function watchAuthBounce(page,onBounce){
+  page.on('framenavigated',frame=>{if(frame===page.mainFrame()&&isAuthUrl(frame.url()))onBounce();});
+}
+
 export async function createWorkers(browser,snapshot,config,seats,batch,{submit=false,configure=async()=>{}}={}){
   const contexts=[];
   const settled=await Promise.allSettled(seats.map(async seat=>{
@@ -23,6 +30,7 @@ export async function createWorkers(browser,snapshot,config,seats,batch,{submit=
       if(response.status()===429)batch.stop('RATE_LIMITED');
       if([401,403].includes(response.status()))batch.stop('AUTH_EXPIRED');
     });
+    watchAuthBounce(page,()=>batch.stop('AUTH_EXPIRED'));
     return {seat,context,page,guard,observer:observeStudy(page),config:{...config,seat_priority:[seat]}};
   }));
   if(settled.some(r=>r.status==='rejected')){
@@ -65,7 +73,7 @@ export async function runParallel(args,mode,{signal,log:emit=console.log,setExit
   const record={version:3,mode,startedAt:new Date().toISOString(),submitted:0,status:'starting'};
   const log=message=>{const line='['+new Date().toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})+'] '+message;
     emit(line);fs.appendFileSync(path.join(PATHS.logs,'booking.log'),line+'\n','utf8');};
-  let seed,workers=[],batch;
+  let seed,workers=[],batch,authBounce=false;
   const abort=()=>{
     batch?.stop('INTERRUPTED');
     for(const worker of workers)void worker.context.close().catch(()=>{});
@@ -93,6 +101,7 @@ export async function runParallel(args,mode,{signal,log:emit=console.log,setExit
         throw new Stop('SESSION_REQUIRED','并发登录态不完整，请先运行不带 --headless 的并发检查。');
       binding=snapshot.binding;
       seed=await launchSnapshotBrowser(config,snapshot);
+      watchAuthBounce(seed.page,()=>{authBounce=true;});
       signal?.throwIfAborted();
       await installSubmissionGuard(seed.context);
       await openBoundStudy(seed.page,config,observeStudy(seed.page),binding,target);
@@ -131,6 +140,7 @@ export async function runParallel(args,mode,{signal,log:emit=console.log,setExit
       inspect:worker=>inspectStudy(worker.page,worker.config,worker.observer,target,{select:mode!=='check'}),
       submit:(worker,report)=>submitOnce(worker.page,worker.config,report,worker.guard,{timeout:Math.min(remaining??Infinity,config.page_timeout_ms)}),
     }));
+    if(record.stopReason==='AUTH_EXPIRED'){record.needsLogin=true;log('登录态已失效，已停止刷新。');}
     for(const result of record.results)log(result.seat+'：'+result.status+'；刷新 '+result.refreshCount+' 次；预约请求 '+result.sent+' 次。');
     if(record.stopReason==='DEADLINE')log('查询窗口已结束，停止刷新；已发送的预约请求以返回结果或预约记录为准。');
     if(record.needsReview)log('存在多个成功或未确认结果，请核对预约记录；程序不会继续重试或自动取消预约。');
@@ -140,9 +150,10 @@ export async function runParallel(args,mode,{signal,log:emit=console.log,setExit
     if(winner)record.screenshot=await screenshot(winner.page,'parallel-success');
   }catch(error){
     record.status=signal?.aborted?'INTERRUPTED':error.code||'ERROR';
-    record.needsLogin=error.code==='SESSION_REQUIRED'||error.code==='AUTH_EXPIRED'||batch?.reason==='AUTH_EXPIRED'||Boolean(
-      record.headless&&seed&&!seed.page.isClosed()&&/id\.fudan\.edu\.cn|#\/(login|cas|pageVerify)/.test(seed.page.url()));
+    record.needsLogin=error.code==='SESSION_REQUIRED'||error.code==='AUTH_EXPIRED'||batch?.reason==='AUTH_EXPIRED'||
+      Boolean(record.headless&&authBounce)||Boolean(record.headless&&seed&&!seed.page.isClosed()&&isAuthUrl(seed.page.url()));
     record.message=signal?.aborted?'任务已停止；已发送的请求仍须以服务器结果为准。':
+      record.needsLogin?'登录态已失效，需要重新登录。':
       error instanceof Stop?error.message:'并发准备或页面校验失败；未确认的结果不能当作成功。请检查登录态和网络。';
     log(record.message);if(setExitCode)process.exitCode=1;
   }finally{

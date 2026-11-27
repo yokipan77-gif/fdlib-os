@@ -28,11 +28,7 @@ export function isDate(value) {
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
 }
 export function loadConfig() {
-  return normalizeConfig({...readJson(PATHS.configExample),...(fs.existsSync(PATHS.config)?readJson(PATHS.config):{})});
-}
-// Validates a merged (example + local) config object; throws a user-facing message on error.
-export function normalizeConfig(config) {
-  if(!Array.isArray(config.seat_priority)) throw new Error('仅允许座位039、037、038、040。');
+  const config = {...readJson(PATHS.configExample),...(fs.existsSync(PATHS.config)?readJson(PATHS.config):{})};
   config.seat_priority = config.seat_priority.map(s=>String(s).padStart(3,'0'));
   if(config.area !== '研习空间(203)' || config.building !== '理科馆' || config.floor !== '二层')
     throw new Error('目标必须为理科馆二层研习空间(203)，请检查 config.json。');

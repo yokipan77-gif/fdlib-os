@@ -1,34 +1,11 @@
 {
-  "name": "fdlib-os",
-  "version": "3.0.0",
+  "name": "fudan-library-seat-helper",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "FDLIB OS: CLI shell & 4-way concurrent Playwright booking system for Fudan University Library study spaces.",
-  "author": "yoki",
-  "license": "MIT",
-  "homepage": "https://github.com/yokipan77-gif/fdlib-os#readme",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/yokipan77-gif/fdlib-os.git"
-  },
-  "bugs": {
-    "url": "https://github.com/yokipan77-gif/fdlib-os/issues"
-  },
-  "keywords": [
-    "fudan",
-    "library",
-    "cli",
-    "playwright",
-    "terminal",
-    "automation"
-  ],
-  "bin": {
-    "fdlib": "src/cli.mjs"
-  },
+  "description": "Playwright helper for booking one Fudan library seat through the normal web UI.",
   "scripts": {
     "start": "node src/cli.mjs",
-    "status": "node src/cli.mjs status",
-    "history": "node src/cli.mjs history",
     "login": "node src/login.mjs",
     "book": "node src/book.mjs",
     "check": "node src/book.mjs --check",
