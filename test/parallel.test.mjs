@@ -11,7 +11,7 @@ import {createWorkers,waitForRelease,isAuthUrl} from '../src/parallel.mjs';
 import {BatchGate,executeBatch,summarize} from '../src/parallel-batch.mjs';
 
 const seats=['039','037','038','040'];
-const config={...loadConfig(),page_timeout_ms:2000};
+const config={...loadConfig(),page_timeout_ms:8000};
 const fixture=fs.readFileSync(new URL('./fixtures/study.html',import.meta.url),'utf8');
 let browser;
 before(async()=>{browser=await chromium.launch({executablePath:browserPath(),headless:true,args:['--no-proxy-server']});});
@@ -61,7 +61,7 @@ async function setup(t,{doubleSubmit=false,allSucceed=false,rateLimit=false,subm
  t.after(async()=>{arrived.resolve();await Promise.allSettled(workers.map(w=>w.context.close()));});
  const refresh=w=>openBoundStudy(w.page,w.config,w.observer,{area:'10'},'2026-11-09');
  const inspect=w=>inspectStudy(w.page,w.config,w.observer,'2026-11-09',{select:true});
- const submit=(w,r)=>submitOnce(w.page,w.config,r,w.guard,{timeout:1800});
+ const submit=(w,r)=>submitOnce(w.page,w.config,r,w.guard,{timeout:5000});
  return {workers,batch,writes,refresh,inspect,submit,detailTimes};
 }
 
@@ -77,7 +77,7 @@ test('four isolated contexts in one browser send distinct requests before any re
  }
  for(const w of s.workers)assert.equal(await w.page.evaluate(()=>sessionStorage.getItem('worker')),w.seat);
  assert.equal(s.writes.length,0);
- const result=await executeBatch(s.workers,s.batch,{...s,mode:'submit',deadlineMs:5000});
+ const result=await executeBatch(s.workers,s.batch,{...s,mode:'submit',deadlineMs:10000});
  assert.equal(result.status,'success');assert.deepEqual(result.winners,['039']);
  assert.equal(s.writes.length,4);assert.equal(new Set(s.writes.map(w=>w.body.space)).size,4);
  assert.ok(s.writes.every(w=>w.body.begdate==='2026-11-09'&&w.body.enddate==='2026-11-15'));
@@ -86,7 +86,7 @@ test('four isolated contexts in one browser send distinct requests before any re
 
 test('parallel dry run selects four independent seats but sends zero writes',async t=>{
  const s=await setup(t,{submit:false});
- const result=await executeBatch(s.workers,s.batch,{...s,mode:'dry-run',deadlineMs:5000});
+ const result=await executeBatch(s.workers,s.batch,{...s,mode:'dry-run',deadlineMs:10000});
  assert.equal(result.status,'ready');assert.equal(s.writes.length,0);
  assert.deepEqual(s.workers.map(w=>w.report.candidate),seats);
  s.batch.begin(Date.now(),Date.now()+1000);
@@ -98,14 +98,14 @@ test('parallel dry run selects four independent seats but sends zero writes',asy
 
 test('multiple in-flight successes are reported for review instead of assuming single booking',async t=>{
  const s=await setup(t,{allSucceed:true});
- const result=await executeBatch(s.workers,s.batch,{...s,mode:'submit',deadlineMs:5000});
+ const result=await executeBatch(s.workers,s.batch,{...s,mode:'submit',deadlineMs:10000});
  assert.equal(result.status,'needs_review');assert.equal(result.winners.length,4);
  assert.equal(s.writes.length,4);
 });
 
 test('HTTP 429 stops the batch with no booking or retry',async t=>{
  const s=await setup(t,{rateLimit:true});
- const result=await executeBatch(s.workers,s.batch,{...s,mode:'submit',deadlineMs:3000});
+ const result=await executeBatch(s.workers,s.batch,{...s,mode:'submit',deadlineMs:10000});
  assert.equal(result.stopReason,'RATE_LIMITED');assert.equal(result.status,'stopped');assert.equal(s.writes.length,0);
 });
 

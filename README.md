@@ -3,13 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-3.1.0-d77757?style=flat-square" alt="Version 3.1.0" />
-  <img src="https://img.shields.io/badge/node-%3E%3D20-57534e?style=flat-square&logo=node.js&logoColor=white" alt="Node 20+" />
-  <img src="https://img.shields.io/badge/tests-78%20passed-4ade80?style=flat-square" alt="78 Tests Passed" />
-  <a href="LICENSE">
-    <img src="https://img.shields.io/badge/license-MIT-a8a29e?style=flat-square" alt="MIT License" />
-  </a>
-  <img src="https://img.shields.io/badge/author-%E5%A4%8D%E6%97%A6yoki-1a1917?style=flat-square" alt="Author 复旦yoki" />
+  <code>v3.1.0</code> · <code>Node.js &gt;= 20</code> · <code>78 Offline Tests Passed</code> · <a href="LICENSE">MIT License</a> · 开发者：复旦yoki
 </p>
 
 <p align="center">
@@ -99,9 +93,9 @@ npm.cmd start
 
 ## 配置与节流参数 · Configuration
 
-配置位于本机 `config.json`（已加入 `.gitignore`，不会提交到仓库），模板见 [config.example.json](config.example.json)：
+配置位于本机 `config.json`（已加入 `.gitignore`，不会提交到仓库），模板见 [config.example.json](config.example.json)（模板内为防误触占位值，首次使用请按允许范围自行填写）：
 
-| 参数 | 默认值 | 允许范围 | 含义 |
+| 参数 | 模板占位值 | 允许范围 | 含义 |
 | :--- | :---: | :---: | :--- |
 | `seat_priority` | `["001","002","003","004"]` | 仅限 01/02/03/04 | 座位优先级与并发分配顺序 |
 | `parallel_workers` | `6` | `1–5` | 并发 Context 路数（不超过候选座位数） |

@@ -28,7 +28,8 @@ export function isDate(value) {
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
 }
 export function loadConfig() {
-  const config = {...readJson(PATHS.configExample),...(fs.existsSync(PATHS.config)?readJson(PATHS.config):{})};
+  const configPath = process.env.FDLIB_CONFIG ? path.resolve(PATHS.root, process.env.FDLIB_CONFIG) : PATHS.config;
+  const config = {...readJson(PATHS.configExample),...(fs.existsSync(configPath)?readJson(configPath):{})};
   config.seat_priority = config.seat_priority.map(s=>String(s).padStart(3,'0'));
   if(config.area !== '研习空间(203)' || config.building !== '理科馆' || config.floor !== '二层')
     throw new Error('目标必须为理科馆二层研习空间(203)，请检查 config.json。');
