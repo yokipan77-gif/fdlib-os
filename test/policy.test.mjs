@@ -1,17 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ALLOWED_SEATS,loadConfig,scheduledRelease} from '../src/config.mjs';
+import {ALLOWED_SEATS,PATHS,readJson,loadConfig,scheduledRelease} from '../src/config.mjs';
 import {networkArgs} from '../src/browser.mjs';
 import {parseMode} from '../src/book.mjs';
 import {selectAllowed,periodFor,bookingRoute,assertScope,classifyResult,matchesBooking} from '../src/policy.mjs';
 
-test('only four approved seats in exact priority order',()=>{
- assert.deepEqual(loadConfig().seat_priority,['039','037','038','040']);
- assert.equal(selectAllowed(['033','040','038','37','39'],ALLOWED_SEATS),'039');
- assert.equal(selectAllowed(['033','040','038','037'],ALLOWED_SEATS),'037');
- assert.equal(selectAllowed(['033','040','038'],ALLOWED_SEATS),'038');
- assert.equal(selectAllowed(['033','040'],ALLOWED_SEATS),'040');
- assert.equal(selectAllowed(['033','034'],ALLOWED_SEATS),null);
+test('default seats are 042-046 and selection follows exact priority order',()=>{
+ const defaults=['042','043','044','045','046'];
+ assert.deepEqual(readJson(PATHS.configExample).seat_priority,defaults);
+ assert.ok(loadConfig().seat_priority.every(s=>ALLOWED_SEATS.includes(s)));
+ assert.equal(selectAllowed(['033','046','044','43','42'],defaults),'042');
+ assert.equal(selectAllowed(['033','046','044','043'],defaults),'043');
+ assert.equal(selectAllowed(['033','046','044'],defaults),'044');
+ assert.equal(selectAllowed(['033','046'],defaults),'046');
+ assert.equal(selectAllowed(['033','034'],defaults),null);
 });
 test('study periods include target date; different weeks cannot be substituted',()=>{
  assert.deepEqual(periodFor('11月09日 - 11月15日','2026-11-09'),{start:'2026-11-09',end:'2026-11-15',label:'11月09日 - 11月15日'});
@@ -57,9 +59,9 @@ test('default invocation cannot book; submission must be explicit',()=>{
  assert.equal(parseMode(['--submit']),'submit');
  assert.throws(()=>parseMode(['--now']));
  assert.throws(()=>parseMode(['--submit','--dry-run']));
- assert.equal(parseMode(['--submit','--now','--seat=038']),'submit');
- assert.throws(()=>parseMode(['--seat=038','--seat=039']));
- assert.throws(()=>parseMode(['--seat=001']));
+ assert.equal(parseMode(['--submit','--now','--seat=042']),'submit');
+ assert.throws(()=>parseMode(['--seat=042','--seat=043']));
+ assert.throws(()=>parseMode(['--seat=099']));
 });
 test('direct networking is scoped to browser launch args',()=>{
  assert.deepEqual(networkArgs({network_mode:'direct'}),['--no-proxy-server']);

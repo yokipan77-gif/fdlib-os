@@ -33,7 +33,7 @@
     "doctor": "node src/doctor.mjs",
     "book:scheduled": "node src/book.mjs --submit",
     "book:dry": "node src/book.mjs --dry-run",
-    "test": "node scripts/run-tests.mjs"
+    "test": "node --test"
   },
   "dependencies": {
     "playwright-core": "^1.56.1"

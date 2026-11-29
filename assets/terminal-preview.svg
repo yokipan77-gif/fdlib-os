@@ -20,7 +20,7 @@
     <text x="28" y="72" fill="#d77757">╭─────────────────────────────────────────────╮</text>
     <text x="28" y="94"><tspan fill="#d77757">│</tspan>  <tspan fill="#d77757">✻</tspan> <tspan fill="#f5f2ec" font-weight="700">复旦图书馆预约系统</tspan>                       <tspan fill="#d77757">│</tspan></text>
     <text x="28" y="116" fill="#d77757">│                                             │</text>
-    <text x="28" y="138"><tspan fill="#d77757">│</tspan>  <tspan fill="#e7e2da">4 路后台并发：001 / 002 / 003 / 004</tspan>        <tspan fill="#d77757">│</tspan></text>
+    <text x="28" y="138"><tspan fill="#d77757">│</tspan>  <tspan fill="#e7e2da">5 路后台并发：042 / 043 / 044 / 045 / 046</tspan>  <tspan fill="#d77757">│</tspan></text>
     <text x="28" y="160"><tspan fill="#d77757">│</tspan>  <tspan fill="#e7e2da">输入 1 立即预约，持续刷新至成功或手动停止</tspan>  <tspan fill="#d77757">│</tspan></text>
     <text x="28" y="182" fill="#d77757">│                                             │</text>
     <text x="28" y="204"><tspan fill="#d77757">│</tspan>  <tspan fill="#a8a29e">开发者：复旦yoki</tspan>                           <tspan fill="#d77757">│</tspan></text>
@@ -30,10 +30,10 @@
 
     <text x="28" y="280"><tspan fill="#d77757" font-weight="700">&gt; </tspan><tspan fill="#f5f2ec">/book</tspan></text>
 
-    <text x="28" y="310"><tspan fill="#d77757">⏺ </tspan><tspan fill="#f5f2ec" font-weight="700">进行预约</tspan><tspan fill="#78716c"> · 001 / 002 / 003 / 004</tspan></text>
-    <text x="44" y="332"><tspan fill="#78716c">⎿  08:25:25  </tspan><tspan fill="#d6d3d1">4 路登录及203房间数据已核验。</tspan></text>
+    <text x="28" y="310"><tspan fill="#d77757">⏺ </tspan><tspan fill="#f5f2ec" font-weight="700">进行预约</tspan><tspan fill="#78716c"> · 042 / 043 / 044 / 045 / 046</tspan></text>
+    <text x="44" y="332"><tspan fill="#78716c">⎿  08:25:25  </tspan><tspan fill="#d6d3d1">5 路登录及203房间数据已核验。</tspan></text>
     <text x="68" y="354"><tspan fill="#78716c">08:25:28  </tspan><tspan fill="#d6d3d1">持续查询：已启动 5 次刷新，等待可预约座位。</tspan></text>
-    <text x="28" y="382"><tspan fill="#4ade80">⏺ 预约成功！座位：002。已停止刷新。</tspan><tspan fill="#78716c"> (12s)</tspan></text>
+    <text x="28" y="382"><tspan fill="#4ade80">⏺ 预约成功！座位：042。已停止刷新。</tspan><tspan fill="#78716c"> (12s)</tspan></text>
 
     <text x="28" y="410"><tspan fill="#d77757" font-weight="700">&gt; </tspan></text>
     <rect x="46" y="397" width="8.5" height="16" rx="1" fill="#d77757" opacity="0.9"/>

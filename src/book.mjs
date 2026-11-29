@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PATHS,loadConfig,ensureDirectories,readJson,targetDate,scheduledRelease,localTimestamp } from './config.mjs';
+import { PATHS,ALLOWED_SEATS,loadConfig,ensureDirectories,readJson,targetDate,scheduledRelease,localTimestamp } from './config.mjs';
 import { launchBrowser,openReservation,saveSession,screenshot } from './browser.mjs';
 import { Stop } from './policy.mjs';
 import { observeStudy,installSubmissionGuard,enterStudy,openBoundStudy,inspectStudy,submitOnce } from './flow.mjs';
@@ -13,7 +13,8 @@ function cachedBinding(config){
 }
 export function parseMode(args){
   const known=new Set(['--check','--dry-run','--submit','--now','--headless','--parallel','--watch','--continuous']);
-  if(args.some(a=>!known.has(a)&&!/^--seat=0(37|38|39|40)$/.test(a))||args.filter(a=>a.startsWith('--seat=')).length>1)throw new Error('未知参数。可用 --check、--dry-run、--submit、--now、--headless、--parallel、--watch、--seat=038（也支持037/039/040）。');
+  const validSeat=a=>/^--seat=\d{3}$/.test(a)&&ALLOWED_SEATS.includes(a.slice(7));
+  if(args.some(a=>!known.has(a)&&!validSeat(a))||args.filter(a=>a.startsWith('--seat=')).length>1)throw new Error('未知参数。可用 --check、--dry-run、--submit、--now、--headless、--parallel、--watch、--seat=042（支持001至046）。');
   if(args.filter(a=>['--check','--dry-run','--submit'].includes(a)).length>1)throw new Error('检查、演练、提交模式不能同时使用。');
   if(args.includes('--now')&&!args.includes('--submit'))throw new Error('--now 仅用于显式 --submit。');
   if(args.includes('--watch')&&!args.includes('--parallel'))throw new Error('--watch 需要 --parallel，可配合 --check 或 --dry-run。');

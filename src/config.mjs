@@ -17,7 +17,7 @@ export const SITE = {
   home:'https://libsrs.fudan.edu.cn/h5/index.html#/home',
   seats:'https://libsrs.fudan.edu.cn/h5/index.html#/SeatScreening/1',
 };
-export const ALLOWED_SEATS = Object.freeze(['039','037','038','040']);
+export const ALLOWED_SEATS = Object.freeze(Array.from({length:46},(_,i)=>String(i+1).padStart(3,'0')));
 export function readJson(file) { return JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/,'')); }
 export function ensureDirectories() {
   fs.mkdirSync(PATHS.local,{recursive:true});
@@ -28,13 +28,12 @@ export function isDate(value) {
     Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0,10) === value;
 }
 export function loadConfig() {
-  const configPath = process.env.FDLIB_CONFIG ? path.resolve(PATHS.root, process.env.FDLIB_CONFIG) : PATHS.config;
-  const config = {...readJson(PATHS.configExample),...(fs.existsSync(configPath)?readJson(configPath):{})};
+  const config = {...readJson(PATHS.configExample),...(fs.existsSync(PATHS.config)?readJson(PATHS.config):{})};
   config.seat_priority = config.seat_priority.map(s=>String(s).padStart(3,'0'));
   if(config.area !== '研习空间(203)' || config.building !== '理科馆' || config.floor !== '二层')
     throw new Error('目标必须为理科馆二层研习空间(203)，请检查 config.json。');
   if(!config.seat_priority.length || new Set(config.seat_priority).size !== config.seat_priority.length ||
-    config.seat_priority.some(s=>!ALLOWED_SEATS.includes(s))) throw new Error('仅允许座位039、037、038、040。');
+    config.seat_priority.some(s=>!ALLOWED_SEATS.includes(s))) throw new Error('仅允许研习空间(203)有效座位（001 至 046）。');
   if(config.target_date !== 'today' && !isDate(config.target_date)) throw new Error('target_date 必须为 today 或有效的 YYYY-MM-DD。');
   if(!/^([01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(config.release_time)) throw new Error('release_time 格式错误。');
   if(!['direct','system'].includes(config.network_mode)) throw new Error('network_mode 必须为 direct 或 system。');
