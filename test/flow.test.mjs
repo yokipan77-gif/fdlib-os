@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {chromium} from 'playwright-core';
 import {browserPath,openReservation,tryAutoLogin} from '../src/browser.mjs';
 import {SITE,loadConfig} from '../src/config.mjs';
-import {observeStudy,installSubmissionGuard,enterStudy,openBoundStudy,inspectStudy,submitOnce} from '../src/flow.mjs';
+import {observeStudy,installSubmissionGuard,enterStudy,openBoundStudy,inspectStudy,submitOnce,currentStudyCard,readCurrentStudy} from '../src/flow.mjs';
 
 const fixture=fs.readFileSync(new URL('./fixtures/study.html',import.meta.url),'utf8');
 const config={...loadConfig(),seat_priority:['039','037','038','040'],page_timeout_ms:3000};
@@ -23,6 +23,21 @@ test('UIS browser-filled credentials submit without reading local credentials',a
  await page.evaluate(()=>{const el=document.createElement('input');el.placeholder='验证码';document.body.append(el);});
  assert.equal(await tryAutoLogin(page),false);
  assert.equal(await page.evaluate(()=>window.clicked),1);
+});
+test('explicit UIS replaces a stale autofill pair on the official form only',async t=>{
+ const context=await browser.newContext();t.after(()=>context.close());
+ await context.route('**/*',route=>route.fulfill({contentType:'text/html; charset=utf-8',
+   body:'<input id="login-username" value="previous"><input type="password" value="old"><button onclick="window.clicked=true">登录</button>'}));
+ const page=await context.newPage();
+ const credentials={username:'test-student',password:'test-only'};
+ await page.goto('https://example.org/');
+ assert.equal(await tryAutoLogin(page,credentials,true),false);
+ assert.equal(await page.locator('input[type=password]').inputValue(),'old');
+ await page.goto('https://id.fudan.edu.cn/');
+ assert.equal(await tryAutoLogin(page,credentials,true),true);
+ assert.equal(await page.locator('#login-username').inputValue(),credentials.username);
+ assert.equal(await page.locator('input[type=password]').inputValue(),credentials.password);
+ assert.equal(await page.evaluate(()=>window.clicked),true);
 });
 async function setup(t,opt={}){
  const context=await browser.newContext({viewport:{width:1440,height:1000}});
@@ -59,6 +74,30 @@ async function prepared(t,opt={}){
  s.binding=await enterStudy(s.page,config,s.observer);
  return s;
 }
+const currentCard='研习座位\n当日未签到\n理科馆-二层-研习空间(203) : 025\n预约时间 : 2026-05-12 至 2026-05-12\n区域平面图';
+test('a current card must be a study reservation in the exact room covering the requested date',()=>{
+ const day='2026-05-12';
+ assert.deepEqual(currentStudyCard(currentCard,config,day),{seat:'025',start:day,end:day});
+ assert.equal(currentStudyCard(currentCard,config,'2026-05-13'),null);
+ for(const card of [currentCard.replace('203','209'),currentCard.replace('研习座位','普通座位'),
+   currentCard.replace('025','0251'),currentCard.replace('预约时间','其他日期')]){
+   assert.equal(currentStudyCard(card,config,day),null);
+ }
+});
+test('read-only confirmation uses a visible homepage card, without submitting or cancelling',async t=>{
+ const s=await setup(t);
+ await s.page.evaluate(text=>{
+   window.addEventListener('hashchange',()=>{
+     for(const hidden of [true,false]){
+       const el=document.createElement('div');
+       el.className='appointmentItem';el.hidden=hidden;el.innerText=text;
+       document.body.append(el);
+     }
+   });
+ },currentCard);
+ assert.equal((await readCurrentStudy(s.page,config,'2026-05-12')).seat,'025');
+ assert.equal(s.guard.sent,0);assert.equal(s.guard.blocked,0);assert.equal(s.calls.booking.length,0);
+});
 test('waits for delayed search navigation before opening studySelect203',async t=>{
  const s=await prepared(t);
  assert.deepEqual(s.binding,{area:'10'});
@@ -66,6 +105,17 @@ test('waits for delayed search navigation before opening studySelect203',async t
  await s.page.waitForTimeout(350);
  assert.match(s.page.url(),/studySelect/);
  assert.equal(s.calls.booking.length,0);
+});
+test('other study location uses its own verified binding and seat ID through success',async t=>{
+ const other={...config,building:'新馆',floor:'三层',area:'研习空间(209)',seat_priority:['077']};
+ const title='新馆-三层-研习空间(209)';
+ const s=await setup(t,{building:other.building,floor:other.floor,room:title,resultRoom:title,names:['018','077'],submit:true});
+ const binding=await enterStudy(s.page,other,s.observer);
+ assert.equal(binding.area,'99');
+ const report=await inspectStudy(s.page,other,s.observer,'2026-11-09',{select:true});
+ assert.equal(report.candidate,'077');
+ assert.equal((await submitOnce(s.page,other,report,s.guard,{timeout:2000})).status,'success');
+ assert.deepEqual(s.calls.booking,[{space:101,begdate:'2026-11-09',enddate:'2026-11-15'}]);
 });
 test('read-only inspect selects correct period but never selects or books a seat',async t=>{
  const s=await prepared(t);

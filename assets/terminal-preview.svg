@@ -1,41 +1,32 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 430" width="920" height="430" role="img" aria-label="FDLIB OS Terminal Preview">
-  <defs>
-    <linearGradient id="winBg" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#181715"/>
-      <stop offset="100%" stop-color="#121110"/>
-    </linearGradient>
-  </defs>
-
-  <rect width="920" height="430" rx="14" fill="url(#winBg)" stroke="#33302c" stroke-width="1.5"/>
-  <path d="M 14 0 H 906 A 14 14 0 0 1 920 14 V 38 H 0 V 14 A 14 14 0 0 1 14 0 Z" fill="#211f1d"/>
-  <line x1="0" y1="38" x2="920" y2="38" stroke="#33302c" stroke-width="1"/>
-
-  <circle cx="22" cy="19" r="5.5" fill="#fb7185"/>
-  <circle cx="40" cy="19" r="5.5" fill="#fbbf24"/>
-  <circle cx="58" cy="19" r="5.5" fill="#4ade80"/>
-  <text x="460" y="23" text-anchor="middle" fill="#a8a29e" font-family="'Cascadia Code', Consolas, 'Microsoft YaHei UI', monospace" font-size="12.5">复旦图书馆预约系统 · 复旦yoki (fdlib)</text>
-
-  <g font-family="'Cascadia Code', 'JetBrains Mono', Consolas, 'Microsoft YaHei UI', monospace" font-size="13.5">
-    <!-- Welcome Box -->
-    <text x="28" y="72" fill="#d77757">╭─────────────────────────────────────────────╮</text>
-    <text x="28" y="94"><tspan fill="#d77757">│</tspan>  <tspan fill="#d77757">✻</tspan> <tspan fill="#f5f2ec" font-weight="700">复旦图书馆预约系统</tspan>                       <tspan fill="#d77757">│</tspan></text>
-    <text x="28" y="116" fill="#d77757">│                                             │</text>
-    <text x="28" y="138"><tspan fill="#d77757">│</tspan>  <tspan fill="#e7e2da">5 路后台并发：042 / 043 / 044 / 045 / 046</tspan>  <tspan fill="#d77757">│</tspan></text>
-    <text x="28" y="160"><tspan fill="#d77757">│</tspan>  <tspan fill="#e7e2da">输入 1 立即预约，持续刷新至成功或手动停止</tspan>  <tspan fill="#d77757">│</tspan></text>
-    <text x="28" y="182" fill="#d77757">│                                             │</text>
-    <text x="28" y="204"><tspan fill="#d77757">│</tspan>  <tspan fill="#a8a29e">开发者：复旦yoki</tspan>                           <tspan fill="#d77757">│</tspan></text>
-    <text x="28" y="226" fill="#d77757">╰─────────────────────────────────────────────╯</text>
-
-    <text x="44" y="250" fill="#78716c">1、进行预约 · 2、退出 · /help 查看命令</text>
-
-    <text x="28" y="280"><tspan fill="#d77757" font-weight="700">&gt; </tspan><tspan fill="#f5f2ec">/book</tspan></text>
-
-    <text x="28" y="310"><tspan fill="#d77757">⏺ </tspan><tspan fill="#f5f2ec" font-weight="700">进行预约</tspan><tspan fill="#78716c"> · 042 / 043 / 044 / 045 / 046</tspan></text>
-    <text x="44" y="332"><tspan fill="#78716c">⎿  08:25:25  </tspan><tspan fill="#d6d3d1">5 路登录及203房间数据已核验。</tspan></text>
-    <text x="68" y="354"><tspan fill="#78716c">08:25:28  </tspan><tspan fill="#d6d3d1">持续查询：已启动 5 次刷新，等待可预约座位。</tspan></text>
-    <text x="28" y="382"><tspan fill="#4ade80">⏺ 预约成功！座位：042。已停止刷新。</tspan><tspan fill="#78716c"> (12s)</tspan></text>
-
-    <text x="28" y="410"><tspan fill="#d77757" font-weight="700">&gt; </tspan></text>
-    <rect x="46" y="397" width="8.5" height="16" rx="1" fill="#d77757" opacity="0.9"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 486" width="920" height="486" role="img" aria-label="FDLIB OS 终端界面示例，含自定义位置、账号、北京时间与实时余量">
+  <rect width="920" height="486" rx="16" fill="#0e1725"/>
+  <g font-family="Cascadia Mono, Consolas, Microsoft YaHei UI, monospace" font-size="17" fill="#e7effa">
+    <rect x="32" y="30" width="123" height="30" rx="3" fill="#7ccdff"/>
+    <text x="45" y="51" fill="#0e1d2e" font-weight="700">FDLIB OS</text>
+    <text x="186" y="52" font-size="21" font-weight="700">复旦图书馆预约系统</text>
+    <text x="878" y="51" text-anchor="end" fill="#99a7c0" font-size="15">开发者：复旦yoki</text>
+    <path d="M32 82H888 M32 236H888" stroke="#384a61"/>
+    <text x="34" y="119" font-size="21" font-weight="600">理科馆 · 二层 · 研习空间(203)</text>
+    <g text-anchor="middle" fill="#99a7c0" font-size="16">
+      <text x="752" y="119">北京时间</text>
+      <text x="752" y="157" fill="#5ce0b6" font-size="28" font-weight="700" letter-spacing="1">08:00:05</text>
+      <text x="752" y="186">12/13周日</text>
+    </g>
+    <g fill="#99a7c0">
+      <text x="34" y="157">座位<tspan x="122" fill="#7ccdff" xml:space="preserve">010   011</tspan><tspan x="270">每座 3 路 · 共 6 路</tspan></text>
+      <text x="34" y="186">账号<tspan x="122" fill="#e7effa">•••• 123   已载入会话</tspan></text>
+      <text x="34" y="215">余量<tspan x="122" fill="#5ce0b6">全区空余 3 / 46  ·  目标可选 010 011  ·  08:00:03</tspan></text>
+    </g>
+    <g transform="translate(34,258)"><rect width="34" height="28" rx="3" fill="#5ce0b6"/><text x="17" y="20" text-anchor="middle" fill="#0c2827">1</text><text x="50" y="20">进行预约</text></g>
+    <g transform="translate(324,258)"><rect width="34" height="28" rx="3" fill="#20364f"/><text x="17" y="20" text-anchor="middle" fill="#a0d7ff">8</text><text x="50" y="20">实时余量</text></g>
+    <g transform="translate(614,258)"><rect width="34" height="28" rx="3" fill="#20364f"/><text x="17" y="20" text-anchor="middle" fill="#a0d7ff">6</text><text x="50" y="20">只读检查</text></g>
+    <g transform="translate(34,300)"><rect width="34" height="28" rx="3" fill="#20364f"/><text x="17" y="20" text-anchor="middle" fill="#a0d7ff">3</text><text x="50" y="20">设置座位</text></g>
+    <g transform="translate(324,300)"><rect width="34" height="28" rx="3" fill="#20364f"/><text x="17" y="20" text-anchor="middle" fill="#a0d7ff">5</text><text x="50" y="20">更换区域</text></g>
+    <g transform="translate(614,300)"><rect width="34" height="28" rx="3" fill="#20364f"/><text x="17" y="20" text-anchor="middle" fill="#a0d7ff">4</text><text x="50" y="20">UIS 账号</text></g>
+    <g transform="translate(34,342)"><rect width="34" height="28" rx="3" fill="#20364f"/><text x="17" y="20" text-anchor="middle" fill="#a0d7ff">7</text><text x="50" y="20">查看账号密码</text></g>
+    <g transform="translate(324,342)"><rect width="34" height="28" rx="3" fill="#20364f"/><text x="17" y="20" text-anchor="middle" fill="#a0d7ff">2</text><text x="50" y="20">退出</text></g>
+    <text x="35" y="410" fill="#99a7c0" font-size="15">1 立即预约    0 停止任务    /help 全部命令</text>
+    <text x="35" y="450" fill="#7ccdff">❯ <tspan fill="#e7effa">/watch</tspan></text>
+    <text x="880" y="450" text-anchor="end" fill="#99a7c0" font-size="14">界面示例</text>
   </g>
 </svg>

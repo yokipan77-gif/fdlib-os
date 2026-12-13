@@ -1,8 +1,22 @@
 node_modules/
+
+# Local settings, browser sessions and diagnostics
 .local/
 config.json
+session.json
+parallel-session.json
+credentials.json
+storage_state.json
+*.dpapi
+*.har
+.env
+.env.*
+!.env.example
 logs/
 *.log
+playwright-report/
+test-results/
+coverage/
 
 # Local personal scratch / unrelated directories in this working folder
 output/

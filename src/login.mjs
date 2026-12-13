@@ -7,6 +7,6 @@ try{
   console.log('预约浏览器直连。请完成复旦登录，成功后自动保存，无需回终端按回车。');
   await openReservation(browser.page,config,console.log,{manual:true});
   await saveSession(browser.page);
-  console.log('预约页面已打开，会话已保存。下一步运行“检查预约.cmd”。');
-}catch(error){console.error(error.message);process.exitCode=1;}
+  console.log('预约页面已打开，会话已保存。请打开“预约系统.cmd”，输入 6 核对当前预约。');
+}catch{console.error('登录未完成，请检查浏览器中的认证提示和网络连接。');process.exitCode=1;}
 finally{if(browser)await browser.close();}

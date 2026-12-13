@@ -1,4 +1,4 @@
-import { ALLOWED_SEATS, SITE, isDate } from './config.mjs';
+import { SITE, isDate } from './config.mjs';
 
 export class Stop extends Error {
   constructor(code,message) { super(message); this.code=code; }
@@ -7,7 +7,7 @@ export const clean=s=>String(s??'').replace(/（/g,'(').replace(/）/g,')').repl
 export const normalSeat=s=>/^\d{1,3}$/.test(String(s).trim())?String(Number(s)).padStart(3,'0'):null;
 export function selectAllowed(available,priority) {
   const set=new Set(available.map(normalSeat));
-  return priority.find(s=>ALLOWED_SEATS.includes(s)&&set.has(s))||null;
+  return priority.find(s=>/^\d{3}$/.test(s)&&s!=='000'&&set.has(s))||null;
 }
 export function periodFor(label,target) {
   if(!isDate(target))return null;
@@ -33,7 +33,7 @@ export function bookingRoute(raw) {
 }
 export function assertScope(title,config) {
   if(clean(title)!==clean(config.building+'-'+config.floor+'-'+config.area))
-    throw new Stop('WRONG_ROOM','页面房间与理科馆二层研习空间(203)不符，停止操作。');
+    throw new Stop('WRONG_ROOM','页面房间与选定的馆舍、楼层及区域不符，已停止。');
 }
 export function classifyResult(header) {
   const s=clean(header);

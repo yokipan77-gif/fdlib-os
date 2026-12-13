@@ -7,7 +7,7 @@ import {loadConfig,SITE,validatePolling} from '../src/config.mjs';
 import {parseMode} from '../src/book.mjs';
 import {Stop} from '../src/policy.mjs';
 import {openBoundStudy,inspectStudy,submitOnce} from '../src/flow.mjs';
-import {createWorkers,waitForRelease,isAuthUrl} from '../src/parallel.mjs';
+import {createWorkers,waitForRelease,isAuthUrl,workerPlan} from '../src/parallel.mjs';
 import {BatchGate,executeBatch,summarize} from '../src/parallel-batch.mjs';
 
 const seats=['039','037','038','040'];
@@ -32,9 +32,9 @@ test('batch blocks early, late, duplicate and stopped writes',()=>{
  assert.throws(()=>new BatchGate(['1','2','3','4','5','6']));
 });
 
-async function setup(t,{doubleSubmit=false,allSucceed=false,rateLimit=false,submit:allowSubmit=true,releaseAfterMs=0,singleSeat=false,rejectFirst=false}={}){
- const batch=new BatchGate(seats),arrived=deferred(),writes=[],detailTimes=[];
- const candidates=singleSeat?[seats[0]]:seats;
+async function setup(t,{doubleSubmit=false,allSucceed=false,rateLimit=false,submit:allowSubmit=true,releaseAfterMs=0,singleSeat=false,twoSeats=false,rejectFirst=false}={}){
+ const candidates=singleSeat?[seats[0]]:twoSeats?seats.slice(0,2):seats;
+ const batch=new BatchGate(candidates),arrived=deferred(),writes=[],detailTimes=[];
  let firstDetailAt;
  const snapshot={storageState:{cookies:[],origins:[{origin:SITE.origin,localStorage:[{name:'bootstrap',value:'offline-config'}]}]},
    sessionStorage:{token:'offline-token',pageConfig:'offline-config'}};
@@ -64,6 +64,36 @@ async function setup(t,{doubleSubmit=false,allSucceed=false,rateLimit=false,subm
  const submit=(w,r)=>submitOnce(w.page,w.config,r,w.guard,{timeout:5000});
  return {workers,batch,writes,refresh,inspect,submit,detailTimes};
 }
+
+test('one or two booking targets each get three lanes, other modes retain single lanes',()=>{
+ assert.equal(workerPlan(['010']).total,3);
+ assert.equal(workerPlan(['010','011']).total,6);
+ assert.equal(workerPlan(['010','011'],false).total,2);
+ assert.equal(workerPlan(['010','011','012']).total,3);
+ assert.equal(workerPlan([...seats,'041']).total,5);
+});
+
+test('six browser contexts watch two seats concurrently and only one page per seat submits',async t=>{
+ const s=await setup(t,{twoSeats:true,doubleSubmit:true});
+ assert.equal(s.workers.length,6);
+ assert.equal(new Set(s.workers.map(w=>w.context)).size,6);
+ for(const seat of seats.slice(0,2)){
+  const group=s.workers.filter(w=>w.seat===seat);
+  assert.deepEqual(group.map(w=>w.lane),[1,2,3]);
+  assert.ok(group.every(w=>w.context.browser()===browser&&w.config.seat_priority.join()===seat));
+ }
+ const result=await executeBatch(s.workers,s.batch,{...s,mode:'submit',deadlineMs:15000,poll:fastPoll,retryRejected:true});
+ assert.equal(result.status,'success');assert.deepEqual(result.winners,['039']);
+ assert.deepEqual(s.writes.map(w=>w.seat).sort(),['037','039']);
+ assert.equal(result.results.length,2);
+ for(const r of result.results){
+  assert.equal(r.sent,1);assert.equal(r.lanes.length,3);
+  assert.equal(r.lanes.filter(l=>l.submitStartedAt).length,1);
+  assert.equal(r.refreshCount,r.lanes.reduce((n,l)=>n+l.refreshCount,0));
+ }
+ const won=result.results.find(r=>r.status==='success');
+ assert.equal(s.workers.find(w=>w.seat===won.seat&&w.lane===won.lane).guard.totalSent,1);
+});
 
 test('four isolated contexts in one browser send distinct requests before any response, once each',async t=>{
  const s=await setup(t,{doubleSubmit:true});
@@ -158,6 +188,21 @@ test('interrupt prevents pending workers from sending',async()=>{
 });
 
 const fastPoll={intervalMs:20,jitterMs:0,globalGapMs:15};
+test('read-only room monitor keeps refreshing after availability, never selecting or writing',async t=>{
+ const s=await setup(t,{singleSeat:true,submit:false});
+ const controller=new AbortController(),samples=[];
+ const result=await executeBatch(s.workers,s.batch,{mode:'check',monitor:true,refresh:s.refresh,
+  deadlineMs:8000,poll:fastPoll,signal:controller.signal,
+  inspect:async w=>{
+   const report=await inspectStudy(w.page,w.config,w.observer,'2026-11-09',{onAvailability:sample=>samples.push(sample)});
+   assert.equal(report.selected,false);
+   if(samples.length===2)controller.abort();
+   return report;
+  },submit:async()=>assert.fail('read-only monitor cannot submit')});
+ assert.equal(result.stopReason,'INTERRUPTED');assert.equal(s.writes.length,0);
+ assert.equal(samples.length,2);assert.equal(samples[0].free,4);assert.equal(samples[0].total,4);
+ assert.deepEqual(samples[0].available,seats);
+});
 test('delayed release after three seconds is found by four browser workers without duplicate bookings',async t=>{
  const s=await setup(t,{releaseAfterMs:3000});
  const result=await executeBatch(s.workers,s.batch,{...s,mode:'submit',poll:{intervalMs:500,jitterMs:0,globalGapMs:250},deadlineMs:15000});
@@ -249,10 +294,86 @@ test('continuous polling survives the old thirty-second deadline and stops on us
 
 test('continuous browser flow refreshes after confirmed rejection and later reports success with total writes',async t=>{
  const s=await setup(t,{singleSeat:true,rejectFirst:true,doubleSubmit:true});
- const result=await executeBatch(s.workers,s.batch,{...s,mode:'submit',deadlineMs:null,poll:fastPoll,retryRejected:true});
+ const events=[];
+ const result=await executeBatch(s.workers,s.batch,{...s,mode:'submit',deadlineMs:null,poll:fastPoll,retryRejected:true,
+   onProgress:event=>events.push(event)});
  assert.equal(result.status,'success');assert.equal(result.results[0].rejectedCount,1);
  assert.equal(result.results[0].sent,2);assert.equal(s.writes.length,2);
- assert.equal(s.workers[0].guard.totalSent,2);assert.equal(s.workers[0].guard.blocked,2);
+ assert.equal(s.workers.length,3);
+ assert.equal(s.workers.reduce((n,w)=>n+w.guard.totalSent,0),2);
+ assert.equal(s.workers.reduce((n,w)=>n+w.guard.blocked,0),2);
+ assert.deepEqual(events.filter(e=>e.phase==='pending').map(e=>[e.pending,e.submitted]),[[['039'],1],[['039'],2]]);
+ assert.ok(events.some(e=>e.phase==='retrying'&&e.submitted===1));
+ assert.equal(events.at(-1).refreshes,result.results[0].refreshCount);
+ assert.ok(events.at(-1).refreshes>=4);assert.equal(events.at(-1).submitted,2);
+});
+
+test('a rejection invalidates old sibling reads and all lanes respect the shared delay',async()=>{
+ const workers=mockWorkers().slice(0,3).map((w,i)=>({...w,seat:'010',lane:i+1,reads:0}));
+ const batch=new BatchGate(['010']),delayed=deferred(),seen=[],newReads=[];
+ const body={space:10,begdate:'2026-05-11',enddate:'2026-05-17'};
+ let rejectedAt;
+ const result=await executeBatch(workers,batch,{mode:'submit',deadlineMs:4000,poll:fastPoll,retryRejected:true,
+  refresh:async w=>{if(++w.reads>1)newReads.push(Date.now());},
+  inspect:async w=>{
+   if(w.lane!==3&&w.reads===1)await delayed.promise;
+   return {status:'ready',submitReady:true,expected:body};
+  },
+  submit:async w=>{
+   seen.push([w.lane,w.reads]);
+   assert.equal(batch.admit(w.seat,body),true);w.guard.sent=1;
+   if(seen.length===1){
+    rejectedAt=Date.now();setTimeout(delayed.resolve,50);return {status:'failed'};
+   }
+   return {status:'success'};
+  }});
+ assert.equal(result.status,'success');assert.equal(seen.length,2);
+ assert.deepEqual(seen[0],[3,1]);assert.equal(seen[1][1],2);
+ assert.ok(newReads.length&&newReads.every(t=>t-rejectedAt>=1000));
+ assert.equal(result.results[0].sent,2);
+});
+
+test('an uncertain write freezes the other five pages even if their data arrives later',async()=>{
+ const workers=workerPlan(['010','011']).lanes.map(l=>({...mockWorkers()[0],...l}));
+ const batch=new BatchGate(['010','011']),slow=deferred();let calls=0;
+ const result=await executeBatch(workers,batch,{mode:'submit',deadlineMs:1000,poll:fastPoll,retryRejected:true,
+  refresh:async w=>{if(w!==workers[0])await slow.promise;},
+  inspect:async()=>({status:'ready',submitReady:true}),
+  submit:async w=>{calls++;w.guard.sent=1;setImmediate(slow.resolve);throw new Stop('RESULT_UNKNOWN','offline');}});
+ assert.equal(calls,1);assert.equal(result.status,'needs_review');assert.deepEqual(result.uncertain,['010']);
+ assert.equal(batch.waiters.size,0);
+});
+
+test('continuous polling retries transient reads, non-target availability and a disabled final button',async()=>{
+ const w=mockWorkers()[0],events=[];let reads=0;
+ const result=await executeBatch([w],new BatchGate([w.seat]),{mode:'submit',deadlineMs:4000,poll:fastPoll,retryRejected:true,
+  onProgress:event=>events.push(event),
+  refresh:async()=>{if(++reads===1)throw new Stop('DATA_TIMEOUT','offline');},
+  inspect:async()=>reads===2?{status:'allowed_full',free:1}:{status:'ready',submitReady:true},
+  submit:async()=>{
+   if(reads===3)throw new Stop('NOT_READY','disabled before submit');
+   w.guard.sent=1;w.guard.onSent();return {status:'success'};
+  }});
+ assert.equal(result.status,'success');assert.equal(reads,4);assert.equal(result.results[0].sent,1);
+ assert.ok(events.some(e=>e.phase==='not_open'&&e.submitted===0));
+ assert.ok(events.some(e=>e.phase==='retrying'&&e.submitted===0));
+ assert.equal(events.find(e=>e.submitted===1).refreshes,4);
+});
+
+test('a concurrent refresh never hides an in-flight submission',async()=>{
+ const workers=mockWorkers().slice(0,2),events=[],sent=deferred(),finish=deferred();
+ const result=await executeBatch(workers,new BatchGate(seats.slice(0,2)),{mode:'submit',deadlineMs:1000,poll:fastPoll,
+  onProgress:event=>events.push(event),
+  refresh:async w=>{if(w===workers[1])await sent.promise;},
+  inspect:async w=>{
+    if(w===workers[0])return {status:'ready',submitReady:true};
+    if(w.once)finish.resolve();
+    w.once=true;return {status:'full'};
+  },
+  submit:async w=>{w.guard.sent=1;w.guard.onSent();sent.resolve();await finish.promise;return {status:'success'};}});
+ assert.equal(result.status,'success');
+ assert.ok(events.some(e=>e.refreshes===3&&e.phase==='pending'&&e.pending[0]==='039'));
+ assert.ok(events.every(e=>!e.submitted||['pending','finishing'].includes(e.phase)));
 });
 
 test('continuous mode never retries an unconfirmed sent request',async()=>{

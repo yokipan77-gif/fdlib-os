@@ -2,18 +2,53 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PassThrough,Writable} from 'node:stream';
 import {EventEmitter} from 'node:events';
-import {runCli,bookFromMenu,box,width} from '../src/cli.mjs';
+import {stripVTControlCharacters} from 'node:util';
+import {runCli,bookFromMenu,box,width,availabilityLine} from '../src/cli.mjs';
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function deferred(){let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};}
-function harness(book=async()=>{},terminal=false){
+function harness(book=async()=>{},terminal=false,preferences={load:()=>({}),save:()=>{}}){
  let text='';
  const input=new PassThrough(),signals=new EventEmitter();
  const output=new Writable({write(chunk,enc,done){text+=chunk.toString();done();}});
  if(terminal){input.isTTY=true;input.setRawMode=()=>{};output.isTTY=true;output.columns=100;}
- const done=runCli({input,output,book,signals,env:{}});
- return {input,signals,done,text:()=>text,send:value=>input.write(value+'\n')};
+ const done=runCli({input,output,book,signals,env:{},preferences});
+ return {input,output,signals,done,text:()=>text,send:value=>input.write(value+'\n')};
 }
+test('Beijing midnight updates only time and date while a command is being typed',async t=>{
+ t.mock.timers.enable({apis:['Date','setTimeout'],now:Date.parse('2026-12-13T15:59:59Z')});
+ const h=harness(undefined,true);
+ const initial=stripVTControlCharacters(h.text());
+ assert.match(initial,/座位[^\n]+23:59:59/);
+ assert.match(initial,/账号[^\n]+12\/13\s*周日/);
+ h.input.write('/sta');
+ const before=h.text().length;
+ t.mock.timers.tick(1000);
+ const update=h.text().slice(before);
+ assert.match(update,/00:00:00/);
+ assert.match(update,/12\/14\s*周一/);
+ assert.doesNotMatch(update,/\n|座位|账号|余量/);
+ h.input.write('tus\r2\r');await h.done;
+ assert.equal(h.text().split('北京时间').length-1,2);
+ const end=h.text();
+ t.mock.timers.tick(2000);
+ assert.equal(h.text(),end);
+});
+test('clock fits a narrow terminal and pauses on the private account screen',async t=>{
+ t.mock.timers.enable({apis:['Date','setTimeout'],now:Date.parse('2026-12-13T00:00:00Z')});
+ const h=harness(undefined,true);
+ h.input.write('4\r');
+ h.output.columns=44;h.output.emit('resize');
+ const privateView=h.text();
+ t.mock.timers.tick(1000);
+ assert.equal(h.text(),privateView);
+ h.input.write('\x03');
+ assert.match(stripVTControlCharacters(h.text().slice(privateView.length)),/\n  北京时间  08:00:01\r?\n/);
+ const before=h.text().length;
+ t.mock.timers.tick(1000);
+ assert.match(h.text().slice(before),/08:00:02/);
+ h.input.write('2\r');await h.done;
+});
 test('CLI shows requested title, exits normally and removes signal listeners',async()=>{
  let calls=0;const h=harness(async()=>{calls++;});h.send('2');await h.done;
  for(const label of ['复旦图书馆预约系统','开发者：复旦yoki','1、进行预约','2、退出','/help','已退出。'])assert.ok(h.text().includes(label));
@@ -36,8 +71,8 @@ test('completion returns to menu; a new selection creates a fresh task',async()=
  assert.equal(calls,2);assert.notEqual(signals[0],signals[1]);assert.ok(signals.every(s=>!s.aborted));
 });
 test('invalid input and end-of-input never book',async()=>{
- let calls=0;const h=harness(async()=>{calls++;});h.send('3');h.input.end();await h.done;
- assert.equal(calls,0);assert.match(h.text(),/未知命令：3/);
+ let calls=0;const h=harness(async()=>{calls++;});h.send('9');h.input.end();await h.done;
+ assert.equal(calls,0);assert.match(h.text(),/未知命令/);
 });
 
 test('2 aborts a running task immediately but exits only after cleanup',async()=>{
@@ -108,15 +143,196 @@ test('menu invokes immediate continuous submission without a schedule check',asy
  assert.equal(calls,1);assert.equal(result.status,'success');
 });
 
+test('CLI shows three lanes per selected seat and saves only distinct seats',async()=>{
+ const saved=[];
+ const h=harness(undefined,false,{load:()=>({}),save:target=>saved.push(target)});
+ h.input.write('3\n10\n3\n10,11\n3\n10-12\n2\n');await h.done;
+ const menus=h.text().split('位置已保存。');
+ assert.match(menus[1],/座位\s+010\s+每座 3 路 · 共 3 路/);
+ assert.match(menus[2],/座位\s+010\s+011\s+每座 3 路 · 共 6 路/);
+ assert.match(menus[3],/座位\s+010\s+011\s+012\s+3 路并发/);
+ assert.deepEqual(saved[1].seat_priority,['010','011']);
+ assert.equal(saved[1].parallel_workers,2);
+});
+
 test('menu displays verified success and does not automatically restart',async()=>{
  let calls=0;const h=harness(async()=>{calls++;return {status:'success',winners:['038']};});
  h.send('1');await tick();assert.match(h.text(),/预约成功！座位：038。已停止刷新/);
- assert.doesNotMatch(h.text(),/周一|30 秒|建议提前/);assert.equal(calls,1);
+ assert.doesNotMatch(h.text(),/周一任务|30 秒|建议提前/);assert.equal(calls,1);
  h.send('2');await h.done;
+});
+
+test('a fresh UIS login can recover expiry during polling without losing the refresh total',async()=>{
+ const account={credentials:{username:'test-user',password:'test-only'}},events=[];
+ let logins=0,runs=0;
+ const result=await bookFromMenu({account,log:()=>{},onProgress:p=>events.push(p)},{
+   hasSession:()=>assert.fail('must not use the default account'),
+   prepare:async(_,opts)=>{assert.equal(opts.account,account);account.snapshot={};logins++;},
+   run:async(_args,mode,opts)=>{
+     assert.equal(mode,'submit');
+     if(++runs===1)return {needsLogin:true,submitted:0,results:[{refreshCount:39},{refreshCount:33}]};
+     opts.onProgress({phase:'refreshing',refreshes:1,submitted:0});
+     return {status:'success',submitted:1,winners:['006']};
+   },
+ });
+ assert.equal(result.status,'success');assert.equal(logins,2);assert.equal(runs,2);
+ assert.deepEqual(events.map(p=>[p.phase,p.refreshes]),[['relogin',72],['refreshing',73]]);
+});
+
+test('session recovery is bounded and never replays an uncertain write or a rate limit',async()=>{
+ for(const [result,expected] of [
+   [{needsLogin:true,submitted:0},2],
+   [{needsLogin:true,submitted:1,needsReview:true},1],
+   [{needsLogin:true,submitted:0,stopReason:'RATE_LIMITED'},1],
+ ]){
+   let runs=0;
+   await bookFromMenu({log:()=>{}},{hasSession:()=>true,prepare:async()=>{},run:async()=>{runs++;return result;}});
+   assert.equal(runs,expected);
+ }
+});
+
+test('live booking distinguishes non-target space, a pending write, retry and confirmed success',async()=>{
+ const gate=deferred();let options;
+ const h=harness(async opts=>{options=opts;return gate.promise;},true);
+ h.input.write('3\r1,6\r1\r');
+ const render=()=>stripVTControlCharacters(h.text());
+ options.onProgress({phase:'refreshing',refreshes:72,submitted:0});
+ options.onAvailability({observedAt:3000,free:1,total:46,available:['038']});
+ assert.match(render(),/目标暂不可选，持续刷新.*刷新 72 次.*提交 0 次/);
+ assert.match(render(),/全区空余 1 \/ 46.*目标可选 无/);
+ h.input.write('/sta');
+ options.onProgress({phase:'pending',refreshes:73,submitted:1,pending:['006']});
+ assert.match(render(),/006 已提交，等待确认.*提交 1 次/);
+ assert.doesNotMatch(render(),/预约成功！/);
+ h.input.write('tus\r');
+ assert.equal(render().split('北京时间').length-1,3);
+ options.onProgress({phase:'retrying',refreshes:73,submitted:1});
+ assert.match(render(),/预约未成功，继续刷新/);
+ options.onProgress({phase:'finishing',refreshes:74,submitted:2});
+ gate.resolve({status:'success',submitted:2,winners:['006']});await tick();
+ assert.match(render(),/预约成功！座位：006。已停止刷新。刷新 74 次，提交 2 次/);
+ h.input.write('/status\r');
+ assert.match(render(),/上次.*预约成功！座位：006/);
+ h.input.write('/logout\r/status\r2\r');await h.done;
+ assert.doesNotMatch(render().split('已退出，请输入 4').at(-1),/预约成功！/);
+});
+
+test('stopping before any submission reports zero writes and does not suggest a pending booking',async()=>{
+ const h=harness(async({signal,onProgress})=>{
+   onProgress({phase:'refreshing',refreshes:9,submitted:0});
+   await new Promise(resolve=>signal.addEventListener('abort',resolve,{once:true}));
+   return {status:'stopped',submitted:0};
+ },true);
+ h.input.write('1\r0\r');await tick();h.input.write('2\r');await h.done;
+ assert.match(stripVTControlCharacters(h.text()),/任务已停止。本次未提交预约。刷新 9 次，提交 0 次/);
 });
 
 test('menu never displays an uncertain result as success',async()=>{
  const h=harness(async()=>({status:'needs_review',needsReview:true,winners:['038']}));
  h.send('1');await tick();assert.match(h.text(),/预约结果需要核对/);assert.doesNotMatch(h.text(),/预约成功！/);
  h.send('2');await h.done;
+});
+
+test('editing location changes both read-only check and immediate booking, including concurrency',async()=>{
+ const seen=[],saved=[];
+ const h=harness(async ({settings,check})=>{seen.push({settings,check});},false,{load:()=>({}),save:t=>saved.push(t)});
+ for(const line of ['3','47','7，12 35-37','6'])h.send(line);
+ await tick();
+ for(const line of ['/room','新馆','三层','研习空间（305）','77','1'])h.send(line);
+ await tick();h.send('/reset');h.send('2');await h.done;
+ assert.deepEqual(seen[0].settings.seat_priority,['007','012','035','036','037']);
+ assert.equal(seen[0].check,true);assert.equal(seen[0].settings.parallel_workers,5);
+ assert.equal(seen[1].check,false);assert.equal(seen[1].settings.parallel_workers,1);
+ assert.deepEqual(saved[1],{building:'新馆',floor:'三层',area:'研习空间(305)',seat_priority:['077'],parallel_workers:1});
+ assert.equal(saved.length,3);assert.equal(saved[2],null);
+});
+test('local UIS typing is visible only on the temporary screen, not in history or task output',async()=>{
+ const seen=[];
+ const h=harness(async ({account})=>{seen.push({...account.credentials});},true);
+ h.input.write('4\r123456789\rDiscardMe\x15Test&密 码!\r\x19\r\x1b[A\r6\r');
+ await tick();
+ h.input.write('4\r987654321\rAnotherTest\r6\r');await tick();
+ h.input.write('/logout\r1\r2\r');await h.done;
+ assert.deepEqual(seen,[{username:'123456789',password:'Test&密 码!'},{username:'987654321',password:'AnotherTest'}]);
+ assert.match(h.text(),/123456789/);assert.match(h.text(),/Test&密 码!/);
+ const normal=h.text().replace(/\x1b\[\?1049h[\s\S]*?\x1b\[\?1049l/g,'');
+ assert.doesNotMatch(normal,/123456789|987654321|DiscardMe|Test&|AnotherTest/);
+});
+test('cancelling account entry keeps the previous account and clears partial input',async()=>{
+ const seen=[];
+ const h=harness(async ({account})=>{seen.push(account.credentials.username);},true);
+ h.input.write('4\r12345678\rTestOnly\r4\r87654321\rPartial\x036\r');
+ await tick();h.input.write('2\r');await h.done;
+ assert.deepEqual(seen,['12345678']);assert.doesNotMatch(h.text().split('\x1b[?1049l').at(-1),/Partial|TestOnly/);
+});
+test('F2 masks typing, 7 previews only this account and exits on a key',async()=>{
+ const h=harness(async()=>{},true);
+ h.input.write('4\r\x1bOQ11112222\rDemo-Pass!\r');
+ assert.doesNotMatch(h.text(),/11112222|Demo-Pass!/);
+ h.input.write('7\r');
+ assert.match(h.text(),/11112222/);assert.match(h.text(),/Demo-Pass!/);
+ h.input.write(' \x0d/logout\r7\r2\r');await h.done;
+ assert.match(h.text(),/请先用 4/);
+});
+test('account preview cannot be redirected to a pipe',async()=>{
+ const h=harness();h.input.write('4\n11112222\nDemo-Pass!\n7\n2\n');await h.done;
+ assert.doesNotMatch(h.text(),/11112222|Demo-Pass!/);
+ assert.match(h.text(),/仅支持在本机/);
+});
+test('missing room data is distinct from zero free seats',()=>{
+ assert.equal(availabilityLine(null,['012']),'余量待查询');
+ assert.equal(availabilityLine({pending:true,observedAt:0},['012']),'预约周期待开放  ·  08:00:00');
+});
+test('the availability line keeps requested priority order and excludes other seats',()=>{
+ const sample={observedAt:1000,free:3,total:46,available:['012','016','025']};
+ assert.equal(availabilityLine(sample,['025','012']),'全区空余 3 / 46  ·  目标可选 025 012  ·  08:00:01');
+});
+test('a full room shows zero seats without claiming that the task has stopped',()=>{
+ assert.equal(availabilityLine({observedAt:0,free:0,total:46,available:[]},['012']),'全区空余 0 / 46  ·  目标可选 无  ·  08:00:00');
+});
+test('live status shows the most recent whole-room count, filters targets and clears on room change',async()=>{
+ const h=harness(async ({onAvailability,settings,monitor,check})=>{
+   assert.equal(monitor,true);assert.equal(check,true);
+   const available=[settings.seat_priority[0],'999'];
+   onAvailability({observedAt:2000,free:2,total:46,available});
+   onAvailability({observedAt:1500,free:9,total:46,available});
+   onAvailability({observedAt:3000,free:0,total:46,available:[]});
+ });
+ h.input.write('3\n38,39\n8\n');await tick();
+ h.input.write('/status\n3\n3\n2\n');await h.done;
+ assert.match(h.text(),/全区空余 2 \/ 46  ·  目标可选 038  ·  08:00:02/);
+ assert.match(h.text(),/全区空余 0 \/ 46  ·  目标可选 无/);
+ assert.doesNotMatch(h.text(),/全区空余 9|999/);
+ assert.doesNotMatch(h.text().split('位置已保存。').at(-1),/全区空余/);
+});
+test('monitor selects continuous check without submit flags',async()=>{
+ const result=await bookFromMenu({monitor:true},{hasSession:()=>true,run:async(args,mode,opts)=>{
+   assert.equal(mode,'check');assert.equal(opts.monitor,true);
+   assert.ok(args.includes('--continuous'));assert.ok(!args.includes('--submit'));
+   return {submitted:0};
+ }});
+ assert.equal(result.submitted,0);
+});
+test('a read-only check reports the existing seat even when the room is full',async()=>{
+ const h=harness(async({onAvailability})=>{
+  onAvailability({observedAt:3000,free:0,total:46,available:[]});
+  return {currentBooking:{seat:'025',start:'2026-05-12',end:'2026-05-12'},submitted:0};
+ });
+ h.send('6');await tick();h.send('2');await h.done;
+ assert.match(h.text(),/全区空余 0 \/ 46/);
+ assert.match(h.text(),/已预约 025 号，2026-05-12 至 2026-05-12。本次只读检查未提交预约/);
+ assert.doesNotMatch(h.text(),/预约成功！/);
+});
+test('custom UIS never falls back to default snapshot and only reuses its own room',async()=>{
+ const account={credentials:{username:'test-user',password:'test-only'}};
+ const settings={building:'馆',floor:'层',area:'区域'};
+ let prepared=0;
+ const services={hasSession:()=>assert.fail('default snapshot must not be read'),
+  prepare:async(cfg,opt)=>{prepared++;opt.account.snapshot={scope:[cfg.building,cfg.floor,cfg.area].join('|')};},
+  run:async(args,mode,opt)=>{
+    assert.equal(mode,'check');assert.ok(!args.includes('--submit'));assert.equal(opt.account,account);
+    return {status:'ready',submitted:0};
+  }};
+ for(const area of ['区域','区域','新区'])await bookFromMenu({check:true,account,settings:{...settings,area}},services);
+ assert.equal(prepared,2);
 });

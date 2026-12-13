@@ -3,7 +3,10 @@
   "version": "3.1.0",
   "private": true,
   "type": "module",
-  "description": "FDLIB OS: Minimalist CLI & 4-way concurrent Playwright booking engine for Fudan University Library study spaces.",
+  "engines": {
+    "node": ">=20"
+  },
+  "description": "FDLIB OS CLI for selecting study spaces, checking availability and booking seats at Fudan University Library.",
   "author": "复旦yoki",
   "license": "MIT",
   "homepage": "https://github.com/yokipan77-gif/fdlib-os#readme",

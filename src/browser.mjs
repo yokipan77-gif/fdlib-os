@@ -25,16 +25,17 @@ function acquireLock() {
   fs.writeFileSync(PATHS.lock,String(process.pid),{flag:'wx'});
   return ()=>{if(fs.existsSync(PATHS.lock)&&fs.readFileSync(PATHS.lock,'utf8')===String(process.pid))fs.unlinkSync(PATHS.lock);};
 }
-export async function launchBrowser(config) {
+export async function launchBrowser(config,{isolated=false}={}) {
   const unlock=acquireLock();
   let context;
   try {
-    context=await chromium.launchPersistentContext(PATHS.profile,{
+    // Empty userDataDir gives an explicit UIS account a temporary, clean profile.
+    context=await chromium.launchPersistentContext(isolated?'':PATHS.profile,{
       executablePath:browserPath(),headless:Boolean(config.headless),viewport:{width:1440,height:1000},
       locale:'zh-CN',timezoneId:'Asia/Shanghai',args:networkArgs(config),
     });
     let saved={};
-    try{saved=readJson(PATHS.session);}catch{/* New profile. */}
+    if(!isolated)try{saved=readJson(PATHS.session);}catch{/* New profile. */}
     await context.addInitScript(({origin,token,userInfo})=>{
       if(location.origin!==origin||sessionStorage.getItem('helper-v2-restored'))return;
       sessionStorage.setItem('helper-v2-restored','1');
@@ -98,7 +99,7 @@ export async function screenshot(page,prefix) {
   const file=path.join(PATHS.logs,localTimestamp()+'-'+prefix+'.png');
   try{await page.screenshot({path:file,fullPage:true,timeout:5000,mask:[page.locator('input')]});return file;}catch{return null;}
 }
-export async function tryAutoLogin(page,credentials={}) {
+export async function tryAutoLogin(page,credentials={},explicit=false) {
   const origin=new URL(page.url()).origin;
   if(!['https://id.fudan.edu.cn',SITE.origin].includes(origin))return false;
   if(await page.locator('input[placeholder*=验证码]:visible, input[placeholder*=动态码]:visible, iframe[src*=captcha]:visible, .geetest_panel:visible').count())return false;
@@ -106,15 +107,16 @@ export async function tryAutoLogin(page,credentials={}) {
   const pass=page.locator('input[type=password]:visible');
   if(await user.count()!==1||await pass.count()!==1)return false;
   // Check presence in the page; never extract browser-filled credentials.
-  if(!await user.evaluate(el=>Boolean(el.value.trim()))&&credentials.username)await user.fill(credentials.username);
-  if(!await pass.evaluate(el=>Boolean(el.value))&&credentials.password)await pass.fill(credentials.password);
+  if(explicit&&(!credentials.username||!credentials.password))return false;
+  if(credentials.username&&(explicit||!await user.evaluate(el=>Boolean(el.value.trim()))))await user.fill(credentials.username);
+  if(credentials.password&&(explicit||!await pass.evaluate(el=>Boolean(el.value))))await pass.fill(credentials.password);
   if(!await user.evaluate(el=>Boolean(el.value.trim()))||!await pass.evaluate(el=>Boolean(el.value)))return false;
   const button=page.getByRole('button',{name:/^\s*登\s*录\s*$/});
   if(await button.count()!==1||!await button.isEnabled())return false;
   await button.click();
   return true;
 }
-export async function openReservation(page,config,log=console.log,{manual=false}={}) {
+export async function openReservation(page,config,log=console.log,{manual=false,account=null}={}) {
   let submitted=false,prompted=false,entered=false,listRequested=false,validData=false;
   const onResponse=async response=>{
     const u=new URL(response.url());
@@ -123,7 +125,7 @@ export async function openReservation(page,config,log=console.log,{manual=false}
     }
   };
   page.on('response',onResponse);
-  const credentials=manual?{}:loadCredentials();
+  const credentials=manual?{}:account?.credentials??loadCredentials();
   const until=Date.now()+(config.headless?Math.min(config.login_timeout_ms,45000):config.login_timeout_ms);
   // The site's login entry initializes pageConfig and language data. A restored
   // token alone cannot safely bootstrap a direct link to the reservation shell.
@@ -139,7 +141,7 @@ export async function openReservation(page,config,log=console.log,{manual=false}
           listRequested=true;
           await page.locator('.filterContent > .header .list').click();
         }
-        if(ready&&validData){page.off('response',onResponse);await saveSession(page);return;}
+        if(ready&&validData){page.off('response',onResponse);if(!account)await saveSession(page);return;}
         if(token&&/^#\/home(?:[/?]|$)/.test(url.hash)&&!entered){
           log('已到图书馆首页，正在进入座位列表。');
           await page.goto(SITE.seats,{waitUntil:'commit'});entered=true;continue;
@@ -148,7 +150,7 @@ export async function openReservation(page,config,log=console.log,{manual=false}
       const trusted=['https://id.fudan.edu.cn',SITE.origin].includes(url.origin);
       if(trusted&&await page.locator('input[type=password]:visible').count()){
         const challenge=await page.locator('input[placeholder*=验证码]:visible, input[placeholder*=动态码]:visible, iframe[src*=captcha]:visible, .geetest_panel:visible').count();
-        if(!manual&&!submitted&&config.auto_login&&!challenge&&await tryAutoLogin(page,credentials)){
+        if(!manual&&!submitted&&(account||config.auto_login)&&!challenge&&await tryAutoLogin(page,credentials,Boolean(account))){
           submitted=true;
           log('已提交一次登录，等待认证完成。');
         }else if(!prompted&&!submitted){
