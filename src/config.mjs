@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const PATHS = {
-  root, config: path.join(root,'config.json'), configExample:path.join(root,'config.example.json'),
+  root, config: path.join(root,'config.json'), configExample:path.join(root,'src','config.example.json'),
   local:path.join(root,'.local'), profile:path.join(root,'.local','browser-profile'),
   session:path.join(root,'.local','session.json'), credentials:path.join(root,'.local','credentials.json'),
   password:path.join(root,'.local','password.dpapi'), logs:path.join(root,'logs'),

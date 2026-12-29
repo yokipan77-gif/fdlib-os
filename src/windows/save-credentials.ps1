@@ -1,5 +1,5 @@
 ﻿$ErrorActionPreference = 'Stop'
-$root = Split-Path -Parent $PSScriptRoot
+$root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $localDir = Join-Path $root '.local'
 New-Item -ItemType Directory -Path $localDir -Force | Out-Null
 

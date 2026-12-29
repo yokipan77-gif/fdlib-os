@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rooms,isMedical,campuses,listCampus,datesFor,releaseAt,checkDay,seatName,findRoom} from '../src/catalog.mjs';
-import {seatList,menuTarget} from '../src/preferences.mjs';
-import {executeOrdered} from '../src/ordered.mjs';
-import {BatchGate,executeBatch} from '../src/parallel-batch.mjs';
-import {Stop} from '../src/policy.mjs';
+import {rooms,isMedical,campuses,listCampus,datesFor,releaseAt,checkDay,seatName,findRoom} from '../catalog.mjs';
+import {seatList,menuTarget} from '../preferences.mjs';
+import {executeOrdered} from '../ordered.mjs';
+import {BatchGate,executeBatch} from '../parallel-batch.mjs';
+import {Stop} from '../policy.mjs';
 
 const first=kind=>rooms.find(r=>r.kind===kind);
 test('campus directory covers all observed locations with site-local IDs and reversible labels',()=>{

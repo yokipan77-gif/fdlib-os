@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {menuTarget,loadTarget,saveTarget} from '../src/preferences.mjs';
+import {menuTarget,loadTarget,saveTarget} from '../preferences.mjs';
 
 const room={building:'理科馆',floor:'二层',area:'研习空间（203）'};
 test('mixed seat lists preserve ordering, reject duplicates, invalid ranges and extra workers',()=>{

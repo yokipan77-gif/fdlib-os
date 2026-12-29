@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nextRelease, shanghaiDateParts, targetDate } from '../src/config.mjs';
+import { nextRelease, shanghaiDateParts, targetDate } from '../config.mjs';
 
 test('formats the target day in Asia/Shanghai', () => {
   const now = new Date('2026-10-18T16:30:00.000Z');

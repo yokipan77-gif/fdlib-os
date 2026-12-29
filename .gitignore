@@ -19,6 +19,7 @@ test-results/
 coverage/
 
 # Local personal scratch / unrelated directories in this working folder
+/预约系统.cmd
 output/
 presentation_build/
 presentation_output/

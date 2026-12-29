@@ -1,6 +1,6 @@
 # 使用指南
 
-[返回项目](../README.md) · [逐区放位记录](area-audit.md) · [配置示例](../config.example.json)
+[返回项目](../README.md) · [逐区放位记录](area-audit.md) · [配置示例](../src/config.example.json)
 
 ## 四校区放位时间
 
@@ -30,7 +30,7 @@ npm ci
 npm start
 ```
 
-安装完成后，双击 **预约系统.cmd** 或在项目目录运行 `npm start`。已将 `fdlib` 加入 PATH 的用户可以直接运行 `fdlib`。在 `❯` 输入数字或斜杠命令并回车。
+安装完成后，在项目目录运行 `npm start`，或双击 [src/windows/预约系统.cmd](../src/windows/预约系统.cmd)。已将 `fdlib` 加入 PATH 的用户可以直接运行 `fdlib`。在 `❯` 输入数字或斜杠命令并回车。
 
 首页隐藏已保存的区域、座号和账号信息。**输入 `1` 仍会按当前设置启动真实预约**，请先用 `/status` 核对目标，或输入 `5` 重新选择。`/home` 回到四校区首页，保留当前选择。
 
@@ -70,23 +70,23 @@ npm start
 
 ### 独立命令和旧版入口
 
-根目录只保留一个 Windows 启动入口。以下命令在项目目录的 CMD 中运行，PowerShell 中也可以使用 `npm.cmd`。独立预约命令读取配置文件，菜单保存的座位和临时账号只在菜单中生效。
+以下命令在项目根目录运行。PowerShell 中也可以使用 `npm.cmd`。独立预约命令读取配置文件，菜单保存的座位和临时账号只在菜单中生效。
 
 | 用途 | 命令 |
 | --- | --- |
-| 启动菜单 | `npm start` 或双击 `预约系统.cmd` |
+| 启动菜单 | `npm start` 或双击 `src\windows\预约系统.cmd` |
 | 手动登录默认账号 | `npm run login` |
 | 检查网络和浏览器 | `npm run doctor` |
 | 只读检查配置中的座位 | `npm run check` |
 | 演练选座，不提交 | `npm run book:dry` |
 | 手动启动定时预约，开放后会真实提交 | `npm run book:scheduled` |
-| 可选，使用 Windows DPAPI 保存本机默认凭据 | `powershell.exe -NoProfile -File .\scripts\save-credentials.ps1` |
+| 可选，使用 Windows DPAPI 保存本机默认凭据 | `powershell.exe -NoProfile -File .\src\windows\save-credentials.ps1` |
 
 旧版每周任务安装器已移除。更新仓库不会删除已注册的 Windows 计划任务。若不再需要自动启动，请在任务计划程序中检查“复旦图书馆座位预约”。
 
 ## 配置与刷新间隔
 
-默认配置见 [config.example.json](../config.example.json)。如需修改默认座位或刷新间隔，可以在 CMD 中运行 `if not exist config.json copy config.example.json config.json`，然后编辑本机的 `config.json`。Git 会忽略这个文件。
+默认配置见 [src/config.example.json](../src/config.example.json)。如需修改默认座位或刷新间隔，可以在 CMD 中运行 `if not exist config.json copy src\config.example.json config.json`，然后编辑本机的 `config.json`。Git 会忽略这个文件。
 
 | 参数 | 默认值 | 允许范围 | 含义 |
 | :--- | :---: | :---: | :--- |

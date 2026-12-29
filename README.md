@@ -2,7 +2,7 @@
 
 在终端里查余量、等放位，按你指定的座号顺序预约。一次只选一个区域，成功一座即停。
 
-![FDLIB 四校区菜单，按 F3 和像素猫小阅互动](assets/terminal-preview.gif)
+![FDLIB 四校区菜单，按 F3 和像素猫小阅互动](docs/terminal-preview.gif)
 
 ## 快速开始
 
@@ -30,6 +30,6 @@ npm start
 | [ordered.mjs](src/ordered.mjs) | 等待放位、按序选座、停止与回执处理 |
 | [daily.mjs](src/daily.mjs) · [flow.mjs](src/flow.mjs) | 普通座位与理科馆 203 的页面核验和提交 |
 
-运行 `npm test` 执行[离线测试](test/)。测试使用模拟回执，真实预约以官网记录为准。
+运行 `npm test` 执行[离线测试](src/test/)。测试使用模拟回执，真实预约以官网记录为准。
 
 [使用指南](docs/usage.md) · [项目目标](docs/project-goals.md) · [设计原则](docs/design-principles.md) · [MIT 许可](LICENSE)

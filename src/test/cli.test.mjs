@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {PassThrough,Writable} from 'node:stream';
 import {EventEmitter} from 'node:events';
 import {stripVTControlCharacters} from 'node:util';
-import {runCli,bookFromMenu,box,width,availabilityLine} from '../src/cli.mjs';
-import {petFrame,PET_ROWS,PET_WIDTH} from '../src/pet.mjs';
+import {runCli,bookFromMenu,box,width,availabilityLine} from '../cli.mjs';
+import {petFrame,PET_ROWS,PET_WIDTH} from '../pet.mjs';
 
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function deferred(){let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};}

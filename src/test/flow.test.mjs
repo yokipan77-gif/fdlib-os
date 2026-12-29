@@ -2,9 +2,9 @@ import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {chromium} from 'playwright-core';
-import {browserPath,openReservation,tryAutoLogin} from '../src/browser.mjs';
-import {SITE,loadConfig} from '../src/config.mjs';
-import {observeStudy,installSubmissionGuard,enterStudy,openBoundStudy,inspectStudy,submitOnce,currentStudyCard,readCurrentStudy} from '../src/flow.mjs';
+import {browserPath,openReservation,tryAutoLogin} from '../browser.mjs';
+import {SITE,loadConfig} from '../config.mjs';
+import {observeStudy,installSubmissionGuard,enterStudy,openBoundStudy,inspectStudy,submitOnce,currentStudyCard,readCurrentStudy} from '../flow.mjs';
 
 const fixture=fs.readFileSync(new URL('./fixtures/study.html',import.meta.url),'utf8');
 const config={...loadConfig(),seat_priority:['039','037','038','040'],page_timeout_ms:3000};

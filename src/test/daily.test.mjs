@@ -1,9 +1,9 @@
 import test,{before,after} from 'node:test';
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright-core';
-import {browserPath} from '../src/browser.mjs';
-import {rooms,isMedical} from '../src/catalog.mjs';
-import {guardDaily,readDaily,selectDaily,submitDaily,parseDaily,receiptMatches} from '../src/daily.mjs';
+import {browserPath} from '../browser.mjs';
+import {rooms,isMedical} from '../catalog.mjs';
+import {guardDaily,readDaily,selectDaily,submitDaily,parseDaily,receiptMatches} from '../daily.mjs';
 
 const day='2027-01-01';
 let browser;

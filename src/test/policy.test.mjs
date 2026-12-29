@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ALLOWED_SEATS,PATHS,readJson,loadConfig,scheduledRelease} from '../src/config.mjs';
-import {networkArgs} from '../src/browser.mjs';
-import {parseMode} from '../src/book.mjs';
-import {selectAllowed,periodFor,bookingRoute,assertScope,classifyResult,matchesBooking} from '../src/policy.mjs';
+import {ALLOWED_SEATS,PATHS,readJson,loadConfig,scheduledRelease} from '../config.mjs';
+import {networkArgs} from '../browser.mjs';
+import {parseMode} from '../book.mjs';
+import {selectAllowed,periodFor,bookingRoute,assertScope,classifyResult,matchesBooking} from '../policy.mjs';
 
 test('default seats are 042-046 and selection follows exact priority order',()=>{
  const defaults=['042','043','044','045','046'];
