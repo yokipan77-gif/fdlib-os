@@ -23,7 +23,21 @@ export function parseMode(args){
 }
 export async function run(args=process.argv.slice(2)){
   if(args.includes('--parallel')){
-    try{return await (await import('./parallel.mjs')).runParallel(args,parseMode(args));}
+    try{
+      const mode=parseMode(args);
+      if(mode!=='submit')return await (await import('./parallel.mjs')).runParallel(args,mode);
+      // Legacy submit flags must not race different seats. Preserve the original
+      // scheduled window for one-shot jobs and use the menu's ordered loop otherwise.
+      if(!args.includes('--continuous'))return run(args.filter(a=>!['--parallel','--watch'].includes(a)));
+      const settings=loadConfig(),seat=args.find(a=>a.startsWith('--seat='));
+      if(seat)settings.seat_priority=[seat.slice(7)];
+      const {bookFromMenu}=await import('./cli.mjs');
+      const result=await bookFromMenu({settings});
+      console.log('按序预约结束，已提交 '+result.submitted+' 次。'+
+        (result.status==='success'?'已核实座位 '+result.winners[0]:'请核对预约记录。'));
+      if(result.status!=='success')process.exitCode=1;
+      return result;
+    }
     catch{console.error('并发参数或配置错误，请检查命令和 config.json。');process.exitCode=1;return;}
   }
   ensureDirectories();

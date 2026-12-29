@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { chromium } from 'playwright-core';
 import { PATHS,SITE,readJson,ensureDirectories,localTimestamp } from './config.mjs';
+import {MEDICAL} from './catalog.mjs';
 
 export function browserPath() {
   const paths=[process.env.BROWSER_PATH,'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -32,7 +33,7 @@ export async function launchBrowser(config,{isolated=false}={}) {
     // Empty userDataDir gives an explicit UIS account a temporary, clean profile.
     context=await chromium.launchPersistentContext(isolated?'':PATHS.profile,{
       executablePath:browserPath(),headless:Boolean(config.headless),viewport:{width:1440,height:1000},
-      locale:'zh-CN',timezoneId:'Asia/Shanghai',args:networkArgs(config),
+      locale:'zh-CN',timezoneId:'Asia/Shanghai',serviceWorkers:'block',args:networkArgs(config),
     });
     let saved={};
     if(!isolated)try{saved=readJson(PATHS.session);}catch{/* New profile. */}
@@ -57,17 +58,22 @@ export async function saveSession(page) {
   return true;
 }
 // In-memory snapshots retain bootstrap data that token-only restoration misses.
-export async function captureWorkerSession(context,page) {
-  if(new URL(page.url()).origin!==SITE.origin)throw new Error('尚未登录预约系统。');
-  return {storageState:await context.storageState(),sessionStorage:await page.evaluate(()=>
+export async function captureWorkerSession(context,page,origin=SITE.origin) {
+  if(![SITE.origin,MEDICAL].includes(origin)||new URL(page.url()).origin!==origin)throw new Error('尚未登录预约系统。');
+  const storageState=await context.storageState();
+  storageState.origins=storageState.origins.filter(o=>o.origin===origin);
+  storageState.cookies=storageState.cookies.filter(c=>c.domain===new URL(origin).hostname);
+  return {origin,storageState,sessionStorage:await page.evaluate(()=>
     Object.fromEntries(Object.entries(sessionStorage).filter(([key])=>key!=='axiosReq')))};
 }
 export async function restoreWorkerSession(context,snapshot) {
+  const origin=snapshot.origin??SITE.origin;
+  if(![SITE.origin,MEDICAL].includes(origin))throw new Error('未知预约站点。');
   await context.addInitScript(({origin,values})=>{
     if(location.origin!==origin||sessionStorage.getItem('parallel-restored'))return;
     for(const [key,value] of Object.entries(values))sessionStorage.setItem(key,value);
     sessionStorage.setItem('parallel-restored','1');
-  },{origin:SITE.origin,values:snapshot.sessionStorage});
+  },{origin,values:snapshot.sessionStorage});
 }
 export async function launchSnapshotBrowser(config,snapshot) {
   const unlock=acquireLock();let browser;

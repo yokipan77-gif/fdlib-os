@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import {PATHS,readJson,ALLOWED_SEATS} from './config.mjs';
+import {PATHS,readJson} from './config.mjs';
+import {findRoom,seatName,seatHint} from './catalog.mjs';
 
 // Menu preferences are separate from scheduled jobs and never contain login data.
 export const menuFile=path.join(PATHS.local,'menu-target.json');
@@ -16,15 +17,18 @@ export function roomField(input){
 export function seatList(input,room){
   const tokens=input.normalize('NFKC').trim().split(/[,、\s]+/);
   const seats=[];
-  const known=roomKey(room)==='理科馆|二层|研习空间(203)';
+  const known=findRoom(room);
   for(const token of tokens){
-    const match=/^(\d{1,3})(?:-(\d{1,3}))?$/.exec(token);
+    const pattern=known?.kind==='b1'?/^B?(\d{1,3})(?:-B?(\d{1,3}))?$/i:
+      known?.kind==='medical'?/^(\d{4})(?:-(\d{4}))?$/:/^(\d{1,3})(?:-(\d{1,3}))?$/;
+    const match=pattern.exec(token);
     if(!match)throw new Error('请输入座位号，例如 8, 12, 37-39。');
     const from=Number(match[1]),to=Number(match[2]??match[1]);
     if(!from||from>to)throw new Error('座位从 1 开始，范围请按升序填写。');
     for(let n=from;n<=to;n++){
-      const seat=String(n).padStart(3,'0');
-      if(known&&!ALLOWED_SEATS.includes(seat))throw new Error('研习空间(203) 的座位范围为 001–046。');
+      const seat=seatName(known,n);
+      if(known&&!known.ranges.some(([lo,hi])=>lo<=n&&n<=hi))
+        throw new Error(known.area+' 的座位范围为 '+seatHint(known)+'。');
       if(seats.includes(seat))throw new Error('座位号重复，请重新输入。');
       seats.push(seat);
       if(seats.length>5)throw new Error('一次最多选择 5 个不同座位。');
