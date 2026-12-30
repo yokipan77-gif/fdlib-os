@@ -9,9 +9,16 @@ import {loadTarget,saveTarget,roomKey,roomLabel,roomField,menuTarget} from './pr
 import {Stop} from './policy.mjs';
 import {menuServices,waitUntil} from './ordered.mjs';
 import {PET_WIDTH,PET_ROWS,petFrame} from './pet.mjs';
+import {background as defaultBackground,withBookingLock} from './background.mjs';
 import {STUDY_READ_ONLY,campuses,rooms,findRoom,isMedical,rules,listCampus,menuDates,checkDay,releaseAt,beijingMinute,seatHint as ranges} from './catalog.mjs';
 
-export async function bookFromMenu({signal,log=console.log,settings=loadConfig(),account=null,check=false,monitor=false,onAvailability,onProgress}={},services=menuServices){
+export async function bookFromMenu(options={},services=menuServices){
+  if(services===menuServices)
+    return withBookingLock(()=>runMenuTask(options,services));
+  return runMenuTask(options,services);
+}
+
+async function runMenuTask({signal,log=console.log,settings=loadConfig(),account=null,check=false,monitor=false,onAvailability,onProgress,allowSend},services){
   signal?.throwIfAborted();
   const readOnly=check||monitor;
   const room=findRoom(settings);
@@ -33,7 +40,7 @@ export async function bookFromMenu({signal,log=console.log,settings=loadConfig()
   }
   const args=readOnly?['--check','--headless']:['--submit','--now','--continuous','--headless'];
   if(monitor)args.push('--continuous');
-  const options={signal,log,account,settings,setExitCode:false,monitor,onAvailability};
+  const options={signal,log,account,settings,setExitCode:false,monitor,onAvailability,allowSend};
   let priorRefreshes=0;
   if(!readOnly&&onProgress)options.onProgress=event=>onProgress({...event,refreshes:priorRefreshes+event.refreshes});
   const run=()=>services.run(args,readOnly?'check':'submit',options);
@@ -81,6 +88,7 @@ const COMMANDS={'1':'book','/book':'book','0':'stop','/stop':'stop','2':'exit','
   '7':'show','/show':'show','8':'watch','/watch':'watch','9':'date','/date':'date','/times':'times',
   '3':'seats','/seats':'seats','4':'uis','/uis':'uis','5':'room','/room':'room','6':'check','/check':'check',
   '/reset':'reset','/logout':'logout','/status':'status','/default':'default','/home':'home',
+  '/bg':'background','/jobs':'jobs','/bgstop':'bgstop',
   '/pet':'pet','/pet on':'petOn','/pet off':'petOff',
   '/help':'help','?':'help','/?':'help'};
 
@@ -187,7 +195,7 @@ function bookingResultLine(result,aborted,progress,c){
 
 // ---- shell ----------------------------------------------------------------
 export async function runCli({input=process.stdin,output=process.stdout,book=bookFromMenu,signals=process,env=process.env,
-  preferences={load:loadTarget,save:saveTarget}}={}){
+  background=defaultBackground,preferences={load:loadTarget,save:saveTarget}}={}){
   const defaults=loadConfig();
   let config={...defaults,...preferences.load()},account=null,signedOut=false,form=null;
   const selected=()=>config.seat_priority;
@@ -299,11 +307,11 @@ export async function runCli({input=process.stdin,output=process.stdout,book=boo
     if(hidden()){form.error=null;drawCredentials();}
   };
   const endKeys=()=>keys.end();
-  let active=null,exiting=false,finished=false,inputClosed=false,promptVisible=false,resolveDone;
+  let active=null,starting=false,exiting=false,finished=false,inputClosed=false,promptVisible=false,resolveDone;
   const done=new Promise(resolve=>{resolveDone=resolve;});
   const prompt=()=>{
     if(finished||inputClosed||exiting)return;
-    const prompts={username:'UIS 学号',password:'UIS 密码',campus:'校区',choice:'区域编号',date:'日期编号',
+    const prompts={background:'启动真实后台预约？输入 y 确认，其他输入取消',username:'UIS 学号',password:'UIS 密码',campus:'校区',choice:'区域编号',date:'日期编号',
       building:'馆舍 ['+config.building+']',floor:'楼层 ['+config.floor+']',area:'区域 ['+config.area+']',seats:'座位号'};
     if(hidden()){
       if(local)drawCredentials();
@@ -353,8 +361,10 @@ export async function runCli({input=process.stdin,output=process.stdout,book=boo
   const help=()=>log([
     '',
     '  '+c.accent('1')+'  /book   进行预约，未放位时等待开放。研习空间 203 仅供查询和监测',
-    '  '+c.accent('0')+'  /stop   停止预约，清理后返回（运行中可用，也可按 Ctrl+C）',
-    '  '+c.accent('2')+'  /exit   退出（运行中会先停止并清理）',
+    '     /bg     按当前设置启动后台预约，启动成功后可关闭终端',
+    '     /jobs   查看后台进度或最近结果    /bgstop 停止后台任务',
+    '  '+c.accent('0')+'  /stop   只停止前台任务，也可按 Ctrl+C',
+    '  '+c.accent('2')+'  /exit   停止前台并退出，后台任务继续运行',
     '  '+c.accent('3')+'  /seats  按优先级输入 1–5 个座号，只约一个',
     '  '+c.accent('4')+'  /uis    输入或切换 UIS 账号，本次运行有效',
     '  '+c.accent('5')+'  /room   选择校区、区域和座位',
@@ -386,12 +396,17 @@ export async function runCli({input=process.stdin,output=process.stdout,book=boo
       if(!signedOut)lines.push('  '+c.gray('账号')+'   '+(account?'临时 UIS 账号':'默认 UIS 账号'));
       if(latest)lines.push('  '+c.gray('余量')+'   '+c.green(availabilityLine(latest,seats)));
       if(lastBooking)lines.push('  '+c.gray('上次')+'   '+lastBooking);
+      const job=background.status();
+      if(job)lines.push(divider,...job.split('\n').map(line=>'  '+line));
     }
     if(room&&isMedical(room)&&!signedOut)lines.push('  '+c.yellow('医科馆须在规定的 20 分钟内签到。按 1 表示已阅读并同意使用须知。'),
       '  '+rules[room.kind].url);
     if(signedOut)lines.push('  '+c.yellow('已退出，请输入 4 设置账号'));
     lines.push(divider);
-    const tips=[[details?'/home':'/status',details?'首页':size<65?'详情':'预约详情'],['/times','放位表'],['/help','帮助']];
+    const tips=[[details?'/home':'/status',details?'首页':size<65?'详情':'预约详情'],
+      background.busy()?['/jobs','后台运行中']:['/bg','后台预约']];
+    if(!pet||size>=78||(output.rows||25)>17)tips.push(['/times','放位表']);
+    tips.push(['/help','帮助']);
     if(pet)tips.push(['F3','摸摸小阅']);
     const gap=size>=67?'    ':'  ';
     let line='';
@@ -415,7 +430,9 @@ export async function runCli({input=process.stdin,output=process.stdout,book=boo
     liveFields=[];
     if(!local||privateScreen||finished||exiting)return;
     readline.cursorTo(output,0,0);readline.clearScreenDown(output);
-    promptVisible=false;progressRows=0;status(expanded);prompt();
+    promptVisible=false;progressRows=0;status(expanded);
+    if(form?.step==='background')log(form.summary);
+    prompt();
   };
   const showPage=details=>{
     // Replace the visible page so /home hides the previous selection even on a tall screen.
@@ -429,10 +446,28 @@ export async function runCli({input=process.stdin,output=process.stdout,book=boo
     closePrivate();clearPrompt();secret='';form=null;rl.line='';rl.cursor=0;
     log(c.gray('已取消，原设置保留。'));prompt();
   };
+  const startBackground=async settings=>{
+    starting=true;
+    log('正在启动后台任务，请等待启动结果。');
+    try{log(c.green(await background.start(settings,account)));}
+    catch(error){log(c.yellow(error instanceof Stop?error.message:'启动状态不明，请用 /jobs 核对后再试。'));}
+    finally{
+      starting=false;
+      if(exiting||inputClosed)finish();
+      else prompt();
+    }
+  };
   const edit=line=>{
     const step=form.step,raw=line.trim();
     if(hidden()&&!local)output.write('\n');
     if((raw==='/cancel'&&step!=='password')||(!raw&&hidden())){cancelForm();return;}
+    if(step==='background'){
+      if(raw.toLowerCase()!=='y'){cancelForm();return;}
+      const {settings}=form;
+      form=null;
+      void startBackground(settings);
+      return;
+    }
     try{
       if(step==='username'){
         if(!/^[a-zA-Z0-9][a-zA-Z0-9._-]{3,31}$/.test(raw))throw new Error('请填写有效学号。');
@@ -496,6 +531,7 @@ export async function runCli({input=process.stdin,output=process.stdout,book=boo
   };
   const stop=(exit=false)=>{
     exiting ||= exit;
+    if(starting)return;
     if(!active){if(exiting)finish();return;}
     if(!active.controller.signal.aborted){
       if(active.progress)active.progress.phase='stopping';
@@ -512,6 +548,12 @@ export async function runCli({input=process.stdin,output=process.stdout,book=boo
     if(form){edit(line);return;}
     const raw=line.trim(),command=COMMANDS[raw.toLowerCase()];
     if(command==='exit'){stop(true);return;}
+    if(starting){log('后台正在启动，请等待启动结果。');return;}
+    if(command==='jobs'||command==='bgstop'){
+      try{log(command==='jobs'?background.status()||'暂无后台任务。':background.stop());}
+      catch(error){log(c.yellow(error instanceof Stop?error.message:'后台任务状态无法确认，请用 /jobs 复查。'));}
+      prompt();return;
+    }
     if(command==='help'){help();prompt();return;}
     if(command==='times'){log(campuses.map(listCampus).join('\n\n'));prompt();return;}
     if(command==='status'||command==='home'){showPage(command==='status');return;}
@@ -528,7 +570,7 @@ export async function runCli({input=process.stdin,output=process.stdout,book=boo
       prompt();return;
     }
     if(!raw){prompt();return;}
-    if(command==='stop'){log(c.gray('当前没有运行中的预约。'));prompt();return;}
+    if(command==='stop'){log(c.gray(background.busy()?'后台任务继续运行。输入 /bgstop 可停止。':'当前没有运行中的预约。'));prompt();return;}
     if(command==='uis'){
       form={step:'username',masked:false};openPrivate();prompt();return;
     }
@@ -564,9 +606,24 @@ export async function runCli({input=process.stdin,output=process.stdout,book=boo
       prompt();return;
     }
     const monitor=command==='watch',check=command==='check'||monitor;
-    if(command!=='book'&&!check){log(c.yellow('未知命令。输入 /help 查看命令。'));prompt();return;}
+    if(command!=='book'&&command!=='background'&&!check){log(c.yellow('未知命令。输入 /help 查看命令。'));prompt();return;}
     if(!check&&findRoom(config)?.kind==='study'){log(c.yellow(STUDY_READ_ONLY));prompt();return;}
+    if(background.busy()){log(c.yellow('已有后台任务。输入 /jobs 查看进度，或 /bgstop 停止。'));prompt();return;}
     if(signedOut){log(c.yellow('请先输入 4 设置账号，或用 /default 恢复本机默认登录。'));prompt();return;}
+    if(command==='background'){
+      const settings={...config,target_date:targetDate(config),seat_priority:[...config.seat_priority]};
+      try{
+        const summary=[c.bold('后台预约'),background.preview(settings,account),
+          '已放位则立即开始。成功一座即停，满座时持续等待至目标日结束或手动停止。',
+          '启动后可关终端，请保持电脑唤醒、联网。若出现验证码，需本人完成。',
+          account&&'后台任务会在内存中保留本次 UIS 账号和密码，直至任务结束。',
+          isMedical(findRoom(settings))&&c.yellow('确认即表示已阅读并同意医科馆使用须知，预约后请按时签到。'),
+          '/jobs 查看进度和结果    /bgstop 停止后台'].filter(Boolean).join('\n');
+        form={step:'background',settings,summary};
+        log(summary);
+      }catch(error){log(c.yellow(error instanceof Stop?error.message:'请检查区域、座位和日期。'));}
+      prompt();return;
+    }
     const task={controller:new AbortController(),lines:0,startedAt:Date.now()};active=task;latest=null;reaction=null;
     if(!check){
       lastBooking='';

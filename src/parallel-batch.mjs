@@ -21,6 +21,11 @@ export class BatchGate {
 // Measuring actual starts prevents overdue timers from producing a catch-up burst.
 export class RefreshPacer {
   constructor(gapMs){this.gapMs=gapMs;this.last=Date.now();this.queue=Promise.resolve();}
+  start(refresh,worker){
+    // Rendering/logging can take time after admission. Start the next gap at
+    // dispatch, without waiting for the network response to finish.
+    try{return refresh(worker);}finally{this.last=Date.now();}
+  }
   acquire(batch){
     const ticket=this.queue.then(async()=>{
       while(!batch.reason&&Date.now()-this.last<this.gapMs)await batch.pause(this.gapMs-(Date.now()-this.last));
@@ -75,7 +80,8 @@ export async function executeBatch(workers,batch,{mode,refresh,inspect,deadlineM
         if(poll&&!liveDisplay&&Date.now()-lastProgress>=2000){lastProgress=Date.now();log('持续查询：已启动 '+refreshes+' 次刷新'+(deadlineMs===null?'，等待空位。':'，剩余约 '+Math.max(0,Math.ceil((batch.deadline-Date.now())/1000))+' 秒。'));}
         let report;
         try{
-          await refresh(worker);
+          if(pacer&&result.refreshCount>1)await pacer.start(refresh,worker);
+          else await refresh(worker);
           if(batch.reason){result.status='cancelled';return result;}
           report=await inspect(worker);worker.report=report;
           readErrors=0;

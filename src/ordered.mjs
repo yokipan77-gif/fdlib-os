@@ -146,7 +146,7 @@ export async function executeOrdered({seats,read,send,check=false,monitor=false,
   }
 }
 
-export async function runOrdered(args,mode,{settings,account,signal,log=console.log,monitor=false,onProgress,onAvailability}){
+export async function runOrdered(args,mode,{settings,account,signal,log=console.log,monitor=false,onProgress,onAvailability,allowSend}){
   const room=findRoom(settings),day=targetDate(settings);
   if(!room)throw new Stop('UNKNOWN_ROOM','未核验该区域，请用 5 从校区目录选择。');
   const study=room.kind==='study',check=mode!=='submit'||monitor;
@@ -163,7 +163,7 @@ export async function runOrdered(args,mode,{settings,account,signal,log=console.
   const abort=()=>void page.close().catch(()=>{});
   const stop=(code,message)=>{stopped??=new Stop(code,message);abort();};
   const canSend=()=>{
-    if(stopped||signal?.aborted||check||Date.now()<notBefore)return false;
+    if(stopped||signal?.aborted||check||Date.now()<notBefore||(allowSend&&!allowSend()))return false;
     try{checkDay(room,day);return true;}catch{return false;}
   };
   signal?.addEventListener('abort',abort,{once:true});

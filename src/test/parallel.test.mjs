@@ -147,6 +147,18 @@ test('unpublished period and disabled booking are polled until ready',async()=>{
  assert.equal(result.status,'ready');assert.equal(reads,3);assert.equal(result.results[0].sent,0);
 });
 
+test('time spent rendering progress cannot shorten the gap between actual refresh starts',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:10000});
+ const workers=mockWorkers().slice(0,2),batch=new BatchGate(workers.map(w=>w.seat)),starts=[];
+ batch.pause=async ms=>{t.mock.timers.tick(Math.max(ms,0));};
+ await executeBatch(workers,batch,{mode:'check',poll:{intervalMs:1,jitterMs:0,globalGapMs:15},deadlineMs:1000,
+  onProgress:({refreshes})=>{if(refreshes===3)t.mock.timers.tick(12);},
+  refresh:async w=>{w.reads=(w.reads||0)+1;if(w.reads>1)starts.push(Date.now());},
+  inspect:async w=>({status:w.reads>1?'available':'full'})});
+ assert.equal(starts.length,2);
+ assert.ok(starts[1]-starts[0]>=15,JSON.stringify(starts));
+});
+
 test('repeat refreshes share a global rate limit and never overlap within a worker',async()=>{
  const workers=mockWorkers(),starts=[],active=new Set();let overlap=false;
  const result=await executeBatch(workers,new BatchGate(seats),{mode:'check',poll:fastPoll,deadlineMs:1000,

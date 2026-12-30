@@ -500,7 +500,10 @@ test('checking an unreleased day needs no login and a scheduled booking can be c
  const h=harness(bookFromMenu);
  h.input.write('5\n2\n1\n6\n9\n3\n6\n');await tick();
  assert.match(h.text(),/2026-12-30 21:30 放位/);
- h.input.write('1\n0\n');await tick();
+ h.send('1');
+ // Wait for the cross-window booking lock before testing cancellation during the wait.
+ for(let i=0;i<100&&!h.text().includes('等待放位');i++)await tick();
+ h.send('0');await tick();
  h.send('2');await h.done;
  assert.match(h.text(),/等待放位/);assert.match(h.text(),/任务已停止/);
  assert.doesNotMatch(h.text(),/预约成功！|已提交一次登录/);
