@@ -35,12 +35,4 @@ export function assertScope(title,config) {
   if(clean(title)!==clean(config.building+'-'+config.floor+'-'+config.area))
     throw new Stop('WRONG_ROOM','页面房间与选定的馆舍、楼层及区域不符，已停止。');
 }
-export function classifyResult(header) {
-  const s=clean(header);
-  return s==='预约成功'?'success':s==='预约失败'?'failed':'unknown';
-}
 export const datePart=value=>String(value??'').slice(0,10);
-export function matchesBooking(body,expected) {
-  return Boolean(expected)&&String(body?.space)===String(expected.space)&&
-    String(body?.begdate)===String(expected.begdate)&&String(body?.enddate)===String(expected.enddate);
-}

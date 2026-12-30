@@ -1,10 +1,10 @@
 import {setTimeout as sleep} from 'node:timers/promises';
 import {PATHS,SITE,readJson,targetDate} from './config.mjs';
-import {MEDICAL,findRoom,isMedical,releaseAt,beijingMinute,checkDay} from './catalog.mjs';
+import {STUDY_READ_ONLY,MEDICAL,findRoom,isMedical,releaseAt,beijingMinute,checkDay} from './catalog.mjs';
 import {roomKey,seatList} from './preferences.mjs';
 import {Stop} from './policy.mjs';
 import {launchBrowser,launchSnapshotBrowser,loadCredentials,tryAutoLogin,openReservation,captureWorkerSession} from './browser.mjs';
-import {installSubmissionGuard,observeStudy,openBoundStudy,inspectStudy,readCurrentStudy,submitOnce} from './flow.mjs';
+import {installSubmissionGuard,observeStudy,openBoundStudy,inspectStudy,readCurrentStudy} from './flow.mjs';
 import {guardDaily,readDaily,selectDaily,submitDaily} from './daily.mjs';
 import {isAuthUrl,prepareParallelSession} from './parallel.mjs';
 
@@ -149,12 +149,14 @@ export async function executeOrdered({seats,read,send,check=false,monitor=false,
 export async function runOrdered(args,mode,{settings,account,signal,log=console.log,monitor=false,onProgress,onAvailability}){
   const room=findRoom(settings),day=targetDate(settings);
   if(!room)throw new Stop('UNKNOWN_ROOM','未核验该区域，请用 5 从校区目录选择。');
+  const study=room.kind==='study',check=mode!=='submit'||monitor;
+  if(study&&!check)throw new Stop('READ_ONLY',STUDY_READ_ONLY);
   checkDay(room,day);
   const seats=seatList(settings.seat_priority.join(','),room);
   const snapshot=snapshotFor(settings,account);
   if(!snapshot||(snapshot.origin??SITE.origin)!==(isMedical(room)?MEDICAL:SITE.origin)||
      (account&&snapshot.scope!==roomKey(settings)))throw new Stop('SESSION_REQUIRED','登录会话与预约站点不匹配。');
-  const study=room.kind==='study',check=mode!=='submit'||monitor,notBefore=releaseAt(room,day);
+  const notBefore=releaseAt(room,day);
   if(study&&String(snapshot.binding?.area)!==room.id)throw new Stop('WRONG_ROOM','研习空间绑定失效，请重新登录。');
   const seed=await launchSnapshotBrowser(settings,snapshot);
   let page=seed.page,guard,stopped;
@@ -167,7 +169,7 @@ export async function runOrdered(args,mode,{settings,account,signal,log=console.
   signal?.addEventListener('abort',abort,{once:true});
   try{
     signal?.throwIfAborted();
-    if(study)guard=await installSubmissionGuard(seed.context,{submit:!check,batch:{admit:canSend}});
+    if(study)await installSubmissionGuard(seed.context);
     const read=async(priority,emit)=>{
       checkDay(room,day);
       if(stopped)throw stopped;
@@ -191,7 +193,7 @@ export async function runOrdered(args,mode,{settings,account,signal,log=console.
           const observer=observeStudy(page);
           await openBoundStudy(page,settings,observer,snapshot.binding,day);
           const report=await inspectStudy(page,{...settings,seat_priority:priority},observer,day,
-            {select:!check,onAvailability:emit});
+            {select:false,onAvailability:emit});
           if(check&&!monitor)report.currentBooking=await readCurrentStudy(page,settings,day).catch(()=>null);
           return report;
         }
@@ -205,12 +207,9 @@ export async function runOrdered(args,mode,{settings,account,signal,log=console.
       }catch(error){throw stopped??error;}
     };
     const send=async(report,onSent)=>{
+      if(study)throw new Stop('READ_ONLY',STUDY_READ_ONLY);
       if(!canSend())throw stopped??new Stop('INTERRUPTED','目标已过期或任务停止。');
       guard.onSent=onSent;
-      if(study){
-        guard.sent=0;
-        return submitOnce(page,settings,report,guard,{timeout:settings.page_timeout_ms});
-      }
       if(!await selectDaily(page,report))return {status:'not_open'};
       return submitDaily(page,report,guard,settings.page_timeout_ms);
     };

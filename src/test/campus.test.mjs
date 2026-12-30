@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {rooms,isMedical,campuses,listCampus,datesFor,releaseAt,checkDay,seatName,findRoom} from '../catalog.mjs';
 import {seatList,menuTarget} from '../preferences.mjs';
 import {executeOrdered} from '../ordered.mjs';
-import {BatchGate,executeBatch} from '../parallel-batch.mjs';
 import {Stop} from '../policy.mjs';
 
 const first=kind=>rooms.find(r=>r.kind===kind);
@@ -44,9 +43,16 @@ for(const [kind,day,stamp] of examples)test(kind+' guards -1/0/+1 second in Shan
     for(const diff of [-1000,0,1000]){
       const times=[],reads=[],delays=[];
       let now=expected+diff;
-      const result=await executeOrdered({seats:['x'],notBefore,now:()=>now,delay:async ms=>{delays.push(ms);now+=ms;},
+      const result=await executeOrdered({seats:['x'],check:kind==='study',notBefore,now:()=>now,delay:async ms=>{delays.push(ms);now+=ms;},
         read:async()=>{reads.push(now);return {candidate:'x'};},
         send:async(report,sent)=>{times.push(now);sent();return {status:'success'};}});
+      if(kind==='study'){
+        assert.deepEqual(delays,[]);
+        assert.deepEqual(times,[]);
+        assert.deepEqual(reads,diff<0?[]:[expected+diff]);
+        assert.equal(result.submitted,0);
+        continue;
+      }
       assert.deepEqual(delays,diff<0?[1000]:[]);
       assert.deepEqual(times,[Math.max(expected,expected+diff)]);
       assert.deepEqual(reads,times);
@@ -64,16 +70,11 @@ test('only the specified dates are selectable, independent of Windows time zone'
   assert.throws(()=>checkDay(first('daily'),'2026-12-31',new Date('2026-12-31T16:00Z')));
   assert.throws(()=>releaseAt(first('study'),'2026-02-29'));
 });
-test('paired control: two available seats, responses delayed one tick, new flow admits only the first',async()=>{
-  const seats=['011','010'],old=[],next=[];
-  const workers=seats.map(seat=>({seat,context:{close:async()=>{}},guard:{sent:0,blocked:0}}));
+test('two available seats, response delayed one tick, only the first is submitted',async()=>{
+  const seats=['011','010'],next=[];
   const simulated=()=>new Promise(resolve=>setImmediate(()=>resolve({status:'success'})));
-  const legacy=await executeBatch(workers,new BatchGate(seats),{mode:'submit',deadlineMs:3000,
-    refresh:async()=>{},inspect:async()=>({status:'ready',submitReady:true}),
-    submit:async w=>{old.push(w.seat);w.guard.sent++;return simulated();}});
   const ordered=await executeOrdered({seats,read:async p=>({candidate:p[0]}),
     send:async(r,sent)=>{next.push(r.candidate);sent();return simulated();}});
-  assert.deepEqual(old,seats);assert.equal(legacy.needsReview,true);
   assert.deepEqual(next,['011']);assert.deepEqual(ordered.winners,['011']);
 });
 test('a definite seat conflict reads a fresh snapshot before trying the next candidate',async()=>{

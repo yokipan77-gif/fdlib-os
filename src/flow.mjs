@@ -1,7 +1,7 @@
 import { SITE } from './config.mjs';
-import { Stop,clean,normalSeat,selectAllowed,periodFor,bookingRoute,assertScope,classifyResult,datePart,matchesBooking } from './policy.mjs';
+import { Stop,clean,normalSeat,selectAllowed,periodFor,bookingRoute,assertScope,datePart } from './policy.mjs';
 
-export const BOOK_PATH='/api/study/studyareabook';
+const BOOK_PATH='/api/study/studyareabook';
 const DETAIL_PATH='/api/study/studyareadetail';
 const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const escaped=s=>String(s).replace(/[.*+?^$()|[\]{}\\]/g,'\\$&');
@@ -23,7 +23,7 @@ export function observeStudy(page) {
       authExpired:[401,403].includes(response.status())||Number(data?.code)===10001,rateLimited:response.status()===429,
       begdate:params.begdate,enddate:params.enddate,
       title:data?.areainfo?.nameMerge, seats:Array.isArray(data?.data)?data.data.map(s=>({
-        id:s.id,name:s.name,status:s.status,in_label:s.in_label,
+        name:s.name,status:s.status,in_label:s.in_label,
       })):null};
   });
   return state;
@@ -44,23 +44,17 @@ export async function waitDetail(state,{after=0,area,period,timeout=25000}={}) {
   }
   throw new Stop('DATA_TIMEOUT','未收到对应预约周期的新座位数据，停止操作；请检查登录和网络。');
 }
-export async function installSubmissionGuard(context,{submit=false,batch=null,seat=null}={}) {
-  const state={armed:false,sent:0,totalSent:0,blocked:0,expected:null};
+// Study pages are read-only, including during a seat selection rehearsal.
+export async function installSubmissionGuard(context) {
+  const state={sent:0,blocked:0};
   await context.route('**/*',async route=>{
-    const req=route.request(),u=new URL(req.url()),pathname=u.pathname.toLowerCase();
-    if(u.origin!==SITE.origin||!['POST','PUT','DELETE','PATCH'].includes(req.method()))return route.fallback();
-    const booking=pathname===BOOK_PATH;
-    const otherWrite=/\/(?:confirm|cancel|unconfirm|signout|leave|renege|studyorder|xuzuoconfirm|touch_qr_books)$/.test(pathname);
-    if(booking||otherWrite){
-      let body;try{body=req.postDataJSON();}catch{}
-      if(booking&&submit&&state.armed&&state.sent===0&&matchesBooking(body,state.expected)&&(!batch||batch.admit(seat,body))){
-        state.sent++;state.totalSent++;state.armed=false;
-        // A click can fail before a request exists. Count only writes admitted here.
-        const sent=route.fallback();
-        state.onSent?.();
-        return sent;
-      }
-      state.blocked++;state.armed=false;return route.abort('blockedbyclient');
+    const req=route.request(),u=new URL(req.url());
+    if(u.origin!==SITE.origin)return route.fallback();
+    const path=u.pathname.toLowerCase().replace(/\/+$/,'');
+    const otherWrite=/\/(?:confirm|cancel|unconfirm|signout|leave|renege|studyorder|xuzuoconfirm|touch_qr_books)$/.test(path);
+    if(path===BOOK_PATH||(otherWrite&&['POST','PUT','DELETE','PATCH'].includes(req.method()))){
+      state.blocked++;
+      return route.abort('blockedbyclient');
     }
     return route.fallback();
   });
@@ -194,40 +188,5 @@ export async function inspectStudy(page,config,state,target,{select=false,log=()
   report.status=report.submitReady?'ready':'not_open';
   const matched=detail.seats.filter(s=>normalSeat(s.name)===candidate);
   if(matched.length!==1)throw new Stop('AMBIGUOUS_SEAT','服务器座位编号不唯一，停止操作。');
-  if(matched[0].id==null||String(matched[0].id).trim()==='')throw new Stop('DATA_FAILED','座位标识缺失，停止操作。');
-  report.expected={space:matched[0].id,begdate:detail.begdate,enddate:detail.enddate};
   return report;
-}
-export async function submitOnce(page,config,report,guard,{timeout=25000}={}) {
-  if(!report.submitReady||!config.seat_priority.includes(report.candidate))throw new Stop('NOT_READY','尚未通过提交前检查。');
-  const binding=await waitStudy(page,config);
-  if(binding.area!==report.binding.area)throw new Stop('WRONG_ROOM','提交前房间已改变。');
-  const active=await page.locator('.SeatSelect .reg-date.active').innerText();
-  if(clean(active)!==clean(report.period.label))throw new Stop('WRONG_PERIOD','提交前预约周期已改变。');
-  const chosen=await page.locator('.SeatSelect .seat-selected').innerText();
-  if(normalSeat(chosen.match(/\d+/)?.[0])!==report.candidate)throw new Stop('WRONG_SEAT','提交前选中座位已改变。');
-  const button=page.locator('.SeatSelect .bottom button.confirm');
-  if(!await button.isEnabled())throw new Stop('NOT_READY','预约按钮尚不可用。');
-  guard.expected=report.expected;guard.armed=true;
-  try{
-    const responsePromise=page.waitForResponse(r=>new URL(r.url()).origin===SITE.origin&&new URL(r.url()).pathname.toLowerCase()===BOOK_PATH,{timeout}).catch(()=>null);
-    await button.click({timeout});
-    const response=await responsePromise;
-    if(!response||!response.ok())throw new Error('no response');
-    const data=await response.json();
-    if(Number(data.code)===10001)throw new Stop('AUTH_EXPIRED','登录态已失效，停止后续提交。');
-    const header=page.locator('.SeatSelect .overlay .van-overlay:visible .block_header');
-    await header.waitFor({state:'visible',timeout});
-    const result=classifyResult(await header.innerText());
-    if(guard.sent!==1)throw new Error('submission count');
-    if(result==='failed'&&Number(data.code)!==1)return {status:'failed',message:String(data.msg||'网站明确提示预约失败')};
-    if(result!=='success'||Number(data.code)!==1)throw new Error('unknown response');
-    const place=await page.locator('.SeatSelect .seat_view').filter({hasText:'预约地点'}).innerText();
-    if(!clean(place).includes(clean(config.building+'-'+config.floor+'-'+config.area))||
-      !new RegExp('[：:]0*'+Number(report.candidate)+'号').test(clean(place)))throw new Error('result scope mismatch');
-    return {status:'success',message:config.area+' '+report.candidate+'，'+report.period.start+' 至 '+report.period.end};
-  }catch(error){
-    if(error.code==='AUTH_EXPIRED')throw error;
-    throw new Stop('RESULT_UNKNOWN','提交结果未知：请到“我的中心”核对。程序已停止，不会自动重试或改约其他座位。');
-  }finally{guard.armed=false;}
 }

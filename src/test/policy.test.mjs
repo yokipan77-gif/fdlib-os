@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {ALLOWED_SEATS,PATHS,readJson,loadConfig,scheduledRelease} from '../config.mjs';
 import {networkArgs} from '../browser.mjs';
 import {parseMode} from '../book.mjs';
-import {selectAllowed,periodFor,bookingRoute,assertScope,classifyResult,matchesBooking} from '../policy.mjs';
+import {selectAllowed,periodFor,bookingRoute,assertScope} from '../policy.mjs';
 
 test('default seats are 042-046 and selection follows exact priority order',()=>{
  const defaults=['042','043','044','045','046'];
@@ -32,17 +32,6 @@ test('ordinary-seat route and wrong room are rejected',()=>{
  assert.throws(()=>assertScope('理科馆-二层-研习空间(209)',loadConfig()),{code:'WRONG_ROOM'});
  assertScope('理科馆-二层-研习空间（203）',loadConfig());
 });
-test('only explicit success counts, not lack of a failure keyword',()=>{
- assert.equal(classifyResult('预约成功'),'success');
- assert.equal(classifyResult('预约失败'),'failed');
- for(const s of ['请求处理中','预约地点','已收到',''])assert.equal(classifyResult(s),'unknown');
-});
-test('submission guard binds seat ID and full period',()=>{
- const expected={space:123,begdate:'2026-11-09',enddate:'2026-11-15'};
- assert.equal(matchesBooking({...expected,authorization:'not-retained'},expected),true);
- assert.equal(matchesBooking({...expected,space:124},expected),false);
- assert.equal(matchesBooking({...expected,begdate:'2026-11-02'},expected),false);
-});
 test('Monday window uses Shanghai time and rejects late catch-up',()=>{
  const cfg=loadConfig();
  assert.equal(scheduledRelease(cfg,new Date('2026-11-08T23:55:00Z')).toISOString(),'2026-11-09T00:00:00.000Z');
@@ -50,16 +39,16 @@ test('Monday window uses Shanghai time and rejects late catch-up',()=>{
  assert.throws(()=>scheduledRelease(cfg,new Date('2026-11-08T23:40:00Z')),/15分钟/);
  assert.throws(()=>scheduledRelease(cfg,new Date('2026-11-10T00:00:00Z')),/不是/);
 });
-test('default invocation cannot book; submission must be explicit',()=>{
+test('legacy study commands reject all submission modes',()=>{
  assert.equal(parseMode([]),'check');
  assert.equal(parseMode(['--check']),'check');
  assert.equal(parseMode(['--parallel']),'check');
- assert.equal(parseMode(['--parallel','--submit','--headless']),'submit');
+ assert.throws(()=>parseMode(['--parallel','--submit','--headless']),{code:'READ_ONLY'});
  assert.equal(parseMode(['--dry-run']),'dry-run');
- assert.equal(parseMode(['--submit']),'submit');
+ assert.throws(()=>parseMode(['--submit']),{code:'READ_ONLY'});
  assert.throws(()=>parseMode(['--now']));
  assert.throws(()=>parseMode(['--submit','--dry-run']));
- assert.equal(parseMode(['--submit','--now','--seat=042']),'submit');
+ assert.throws(()=>parseMode(['--submit','--now','--seat=042']),{code:'READ_ONLY'});
  assert.throws(()=>parseMode(['--seat=042','--seat=043']));
  assert.throws(()=>parseMode(['--seat=099']));
 });

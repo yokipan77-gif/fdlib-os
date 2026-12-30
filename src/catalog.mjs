@@ -1,6 +1,7 @@
 import {isDate,targetDate} from './config.mjs';
 import {clean,Stop} from './policy.mjs';
 
+export const STUDY_READ_ONLY='理科馆研习空间（203）仅支持查询和监测，未提交预约。输入 5 可选择其他区域。';
 export const campuses=['江湾','邯郸','张江','枫林'];
 export const MEDICAL='https://mlibic.fudan.edu.cn';
 export const rules={
@@ -92,7 +93,7 @@ export function listCampus(campus){
   if(campus==='张江')return zhangjiang;
   const entries=rooms.filter(r=>r.campus===campus);
   return [campus+' · 按北京时间放位',...entries.map((r,i)=>
-    '  '+String(i+1).padStart(2)+'  '+[r.building,r.floor,r.area].join(' ')+'   '+rules[r.kind].text),
+    '  '+String(i+1).padStart(2)+'  '+[r.building,r.floor,r.area].join(' ')+'   '+rules[r.kind].text+(r.kind==='study'?' · 仅查询和监测':'')),
     ...(campus==='枫林'?['  B1 只在使用当天预约。六层页面另列预约时段 08:00–22:00。']:[]),
     ...new Set(entries.map(r=>'  '+rules[r.kind].url))].join('\n');
 }

@@ -26,8 +26,9 @@ function dataFor(room){
   };
 }
 const main=rooms.find(r=>r.id==='6'&&!isMedical(r));
+const east=rooms.find(r=>r.area.includes('(201室)'));
 const medical=rooms.find(r=>r.area==='中文图书区');
-for(const room of [main,medical]){
+for(const room of [main,east,medical]){
   test(room.area+' rejects changed date, region, duplicate seat, empty data, and stale time',()=>{
     for(const modify of [
       d=>d.sample.params.day='2027-01-02',d=>d.list[0].area='99',d=>d.list[0].area_name='别馆',
@@ -116,7 +117,7 @@ async function setup(t,room,{mode='ok',submit=true,canSend=()=>true}={}){
   return {page,guard,report,writes:()=>writes,send:()=>submitDaily(page,report,guard,1200),confirm};
 }
 
-for(const room of [main,medical]){
+for(const room of [main,east,medical]){
   test(room.area+' read and watch block all confirmation attempts, including unrelated writes',async t=>{
     const f=await setup(t,room,{submit:false});
     assert.equal(await f.page.locator('#chosen').innerText(),'-');

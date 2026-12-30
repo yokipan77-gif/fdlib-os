@@ -28,24 +28,17 @@ function overview(){
 }
 async function study(){
  selected=null;list=false;seats=[];periodIndex=0;
- main.innerHTML='<div class="SeatSelect"><div class="seat-info"><div class="title"></div><div class="status"></div></div><div class="periods"></div><div class="permissions">本期预约权限：未获取</div><button class="list-mode">列表模式</button><div class="seat-selected">已选座位号：-</div><div class="grid-seat" style="display:none"></div><div class="bottom"><button class="confirm" disabled>立即预约</button></div><div class="overlay"><div class="van-overlay" style="display:none"><div class="block_header"></div><div class="seat_view"></div></div></div></div>';
+ main.innerHTML='<div class="SeatSelect"><div class="seat-info"><div class="title"></div><div class="status"></div></div><div class="periods"></div><div class="permissions">本期预约权限：未获取</div><button class="list-mode">列表模式</button><div class="seat-selected">已选座位号：-</div><div class="grid-seat" style="display:none"></div><div class="bottom"><button class="confirm" disabled>立即预约</button></div></div>';
  periods.forEach((p,i)=>{
   const el=document.createElement('div');el.className='reg-date';el.textContent=p.label;
   el.onclick=async()=>{periodIndex=i;await loadData();};main.querySelector('.periods').append(el);
  });
  main.querySelector('.list-mode').onclick=()=>{list=true;main.querySelector('.grid-seat').style.display='block';setTimeout(grid,200);};
- main.querySelector('.confirm').onclick=async()=>{
+ main.querySelector('.confirm').onclick=()=>{
   window.submitClicks=(window.submitClicks||0)+1;
-  const p=periods[periodIndex],body={space:selected.id,begdate:p.start,enddate:p.end};
-  const promise=post('/api/Study/StudyAreaBook',body);
-  if(opt.doubleSubmit)post('/api/Study/StudyAreaBook',body).catch(()=>{});
-  try{
-   const result=await promise;
-   if(opt.noResult)return;
-   const overlay=main.querySelector('.van-overlay');overlay.style.display='block';
-   overlay.querySelector('.block_header').textContent=opt.unknownHeader?'请求处理中':result.code===1?'预约成功':'预约失败';
-   overlay.querySelector('.seat_view').textContent='预约地点：'+(opt.resultRoom||'理科馆-二层-研习空间(203)')+'：'+selected.name+'号';
-  }catch{}
+  // A stray click must be blocked even if the page sends multiple requests.
+  const send=()=>post('/api/Study/StudyAreaBook',{}).catch(()=>{});
+  window.attempts=Promise.all(opt.doubleSubmit?[send(),send()]:[send()]);
  };
  await loadData();
 }

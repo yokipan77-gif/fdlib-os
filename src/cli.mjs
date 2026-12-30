@@ -9,12 +9,13 @@ import {loadTarget,saveTarget,roomKey,roomLabel,roomField,menuTarget} from './pr
 import {Stop} from './policy.mjs';
 import {menuServices,waitUntil} from './ordered.mjs';
 import {PET_WIDTH,PET_ROWS,petFrame} from './pet.mjs';
-import {campuses,rooms,findRoom,isMedical,rules,listCampus,menuDates,checkDay,releaseAt,beijingMinute,seatHint as ranges} from './catalog.mjs';
+import {STUDY_READ_ONLY,campuses,rooms,findRoom,isMedical,rules,listCampus,menuDates,checkDay,releaseAt,beijingMinute,seatHint as ranges} from './catalog.mjs';
 
 export async function bookFromMenu({signal,log=console.log,settings=loadConfig(),account=null,check=false,monitor=false,onAvailability,onProgress}={},services=menuServices){
   signal?.throwIfAborted();
   const readOnly=check||monitor;
   const room=findRoom(settings);
+  if(!readOnly&&room?.kind==='study')throw new Stop('READ_ONLY',STUDY_READ_ONLY);
   if(room){
     const day=targetDate(settings);
     const midnight=room.kind==='b1'&&menuDates(room)[1]===day;
@@ -351,7 +352,7 @@ export async function runCli({input=process.stdin,output=process.stdout,book=boo
   };
   const help=()=>log([
     '',
-    '  '+c.accent('1')+'  /book   进行预约，未放位时自动等到开放再提交',
+    '  '+c.accent('1')+'  /book   进行预约，未放位时等待开放。研习空间 203 仅供查询和监测',
     '  '+c.accent('0')+'  /stop   停止预约，清理后返回（运行中可用，也可按 Ctrl+C）',
     '  '+c.accent('2')+'  /exit   退出（运行中会先停止并清理）',
     '  '+c.accent('3')+'  /seats  按优先级输入 1–5 个座号，只约一个',
@@ -379,7 +380,7 @@ export async function runCli({input=process.stdin,output=process.stdout,book=boo
       const when=room?releaseAt(room,day):null;
       lines.push(divider,
         '  '+c.bold((room?room.campus+' · ':'')+roomLabel(config)),
-        '  '+c.gray('座位')+'   '+seats.map(c.accent).join('   ')+'   '+c.gray('按序选一座'),
+        '  '+c.gray('座位')+'   '+seats.map(c.accent).join('   ')+'   '+c.gray(room?.kind==='study'?'仅查询和监测':'按序选一座'),
         '  '+c.gray('日期')+'   '+(config.target_date==='today'?'今天':day)+'   '+(room?rules[room.kind].text:'区域待核实，请输入 5'));
       if(room&&when>now)lines.push('  '+c.yellow('待放位   '+beijingMinute(when)));
       if(!signedOut)lines.push('  '+c.gray('账号')+'   '+(account?'临时 UIS 账号':'默认 UIS 账号'));
@@ -564,6 +565,7 @@ export async function runCli({input=process.stdin,output=process.stdout,book=boo
     }
     const monitor=command==='watch',check=command==='check'||monitor;
     if(command!=='book'&&!check){log(c.yellow('未知命令。输入 /help 查看命令。'));prompt();return;}
+    if(!check&&findRoom(config)?.kind==='study'){log(c.yellow(STUDY_READ_ONLY));prompt();return;}
     if(signedOut){log(c.yellow('请先输入 4 设置账号，或用 /default 恢复本机默认登录。'));prompt();return;}
     const task={controller:new AbortController(),lines:0,startedAt:Date.now()};active=task;latest=null;reaction=null;
     if(!check){

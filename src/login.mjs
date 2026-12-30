@@ -1,9 +1,11 @@
 import {loadConfig} from './config.mjs';
 import {launchBrowser,openReservation,saveSession} from './browser.mjs';
+import {installSubmissionGuard} from './flow.mjs';
 const config={...loadConfig(),headless:false};
 let browser;
 try{
   browser=await launchBrowser(config);
+  await installSubmissionGuard(browser.context);
   console.log('预约浏览器直连。请完成复旦登录，成功后自动保存，无需回终端按回车。');
   await openReservation(browser.page,config,console.log,{manual:true});
   await saveSession(browser.page);

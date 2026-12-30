@@ -14,7 +14,7 @@ if(args.includes('--headless'))config.headless=true;
 let browser;
 try{
   browser=await launchBrowser(config);
-  await installSubmissionGuard(browser.context,{submit:false});
+  await installSubmissionGuard(browser.context);
   const observer=observeStudy(browser.page);
   console.log('只读模式：准备登录并打开理科馆二层研习空间(203)。');
   await openReservation(browser.page,config,console.log);

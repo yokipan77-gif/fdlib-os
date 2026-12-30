@@ -4,11 +4,14 @@ import {PassThrough,Writable} from 'node:stream';
 import {EventEmitter} from 'node:events';
 import {stripVTControlCharacters} from 'node:util';
 import {runCli,bookFromMenu,box,width,availabilityLine} from '../cli.mjs';
+import {rooms,STUDY_READ_ONLY} from '../catalog.mjs';
+import {runOrdered} from '../ordered.mjs';
 import {petFrame,PET_ROWS,PET_WIDTH} from '../pet.mjs';
 
+const ordinary={building:'理科馆',floor:'二层',area:'外国教材中心(东借阅室)(201室)',target_date:'today',seat_priority:['038']};
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 function deferred(){let resolve;const promise=new Promise(r=>{resolve=r;});return {promise,resolve};}
-function harness(book=async()=>{},terminal=false,preferences={load:()=>({}),save:()=>{}},env={}){
+function harness(book=async()=>{},terminal=false,preferences={load:()=>ordinary,save:()=>{}},env={}){
  let text='';
  const input=new PassThrough(),signals=new EventEmitter();
  const output=new Writable({write(chunk,enc,done){text+=chunk.toString();done();}});
@@ -232,9 +235,44 @@ test('terminal input supports backspace and Ctrl+C key events',async()=>{
  }finally{if(previousTerm===undefined)delete process.env.TERM;else process.env.TERM=previousTerm;}
 });
 
+test('203 blocks both booking commands for saved and manually selected targets without switching rooms',async()=>{
+ const calls=[];
+ const h=harness(async opts=>{calls.push([opts.settings.area,opts.check,opts.monitor]);},
+   false,{load:()=>({}),save:()=>{}});
+ h.input.write('1\n/room\n理科馆\n二层\n203\n42\n/book\n6\n');await tick();
+ h.send('8');await tick();h.send('2');await h.done;
+ assert.equal(h.text().split(STUDY_READ_ONLY).length-1,2);
+ assert.deepEqual(calls,[['研习空间(203)',true,false],['研习空间(203)',true,true]]);
+ assert.doesNotMatch(h.text(),/⏺ 进行预约|预约成功！/);
+});
+
+test('203 rejects immediate and future submissions before login or waiting, including direct ordered calls',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-30T10:00:00+08:00')});
+ const room=rooms.find(r=>r.kind==='study');
+ for(const target_date of ['today','2027-01-04']){
+   const settings={...room,area:'研习空间（203）',target_date,seat_priority:['042']};
+   await assert.rejects(bookFromMenu({settings},{}),{code:'READ_ONLY'});
+   await assert.rejects(runOrdered([],'submit',{settings}),{code:'READ_ONLY'});
+ }
+});
+
+test('all 30 other rooms retain booking, including 201 and medical rooms with matching IDs',async t=>{
+ t.mock.timers.enable({apis:['Date'],now:Date.parse('2026-12-30T10:00:00+08:00')});
+ const sent=[];
+ for(const room of rooms.filter(r=>r.kind!=='study')){
+   const seat=(room.kind==='b1'?'B':'')+String(room.ranges[0][0]).padStart(3,'0');
+   const settings={...room,target_date:'today',seat_priority:[seat]};
+   await bookFromMenu({settings},{hasSession:()=>true,run:async(args,mode,opts)=>{
+     assert.equal(mode,'submit');assert.equal(opts.settings.area,room.area);
+     sent.push(room.area);return {submitted:1,status:'success',winners:[seat]};
+   }});
+ }
+ assert.equal(sent.length,30);assert.ok(sent.includes(ordinary.area));
+});
+
 test('menu invokes immediate continuous submission without a schedule check',async()=>{
  let calls=0;
- const result=await bookFromMenu({log:()=>{}},{hasSession:()=>true,prepare:async()=>assert.fail('already authenticated'),
+ const result=await bookFromMenu({settings:ordinary,log:()=>{}},{hasSession:()=>true,prepare:async()=>assert.fail('already authenticated'),
   run:async(args,mode,options)=>{
    calls++;assert.equal(mode,'submit');assert.ok(args.includes('--now'));assert.ok(args.includes('--continuous'));
    assert.equal(options.setExitCode,false);return {status:'success',winners:['038']};
@@ -244,7 +282,7 @@ test('menu invokes immediate continuous submission without a schedule check',asy
 
 test('CLI shows ordered seats and saves only distinct seats',async()=>{
  const saved=[];
- const h=harness(undefined,false,{load:()=>({}),save:target=>saved.push(target)});
+ const h=harness(undefined,false,{load:()=>ordinary,save:target=>saved.push(target)});
  h.input.write('3\n10\n3\n10,11\n3\n10-12\n2\n');await h.done;
  const menus=h.text().split('位置已保存。');
  assert.match(menus[1],/座位\s+010\s+按序选一座/);
@@ -264,7 +302,7 @@ test('menu displays verified success and does not automatically restart',async()
 test('a fresh UIS login can recover expiry during polling without losing the refresh total',async()=>{
  const account={credentials:{username:'test-user',password:'test-only'}},events=[];
  let logins=0,runs=0;
- const result=await bookFromMenu({account,log:()=>{},onProgress:p=>events.push(p)},{
+ const result=await bookFromMenu({settings:ordinary,account,log:()=>{},onProgress:p=>events.push(p)},{
    hasSession:()=>assert.fail('must not use the default account'),
    prepare:async(_,opts)=>{assert.equal(opts.account,account);account.snapshot={};logins++;},
    run:async(_args,mode,opts)=>{
@@ -285,7 +323,7 @@ test('session recovery is bounded and never replays an uncertain write or a rate
    [{needsLogin:true,submitted:0,stopReason:'RATE_LIMITED'},1],
  ]){
    let runs=0;
-   await bookFromMenu({log:()=>{}},{hasSession:()=>true,prepare:async()=>{},run:async()=>{runs++;return result;}});
+   await bookFromMenu({settings:ordinary,log:()=>{}},{hasSession:()=>true,prepare:async()=>{},run:async()=>{runs++;return result;}});
    assert.equal(runs,expected);
  }
 });
